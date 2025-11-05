@@ -1,0 +1,646 @@
+"use client";
+
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useImperativeHandle,
+  forwardRef,
+} from "react";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+
+import {
+  type SavedState,
+  type ItineraryDay,
+  type Message,
+  ChatState,
+  saveToLocalStorage,
+  loadFromLocalStorage,
+  clearLocalStorage,
+  EXAMPLE_PROMPTS,
+} from "@/lib/playgroundUtils";
+import { MapParams } from "../main/mcp_maps_server";
+
+const ICON_BUSY = (
+  <svg
+    className="animate-spin"
+    xmlns="http://www.w3.org/2000/svg"
+    height="24px"
+    viewBox="0 -960 960 960"
+    width="24px"
+    fill="currentColor"
+  >
+    <path d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q17 0 28.5 11.5T520-840q0 17-11.5 28.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160q133 0 226.5-93.5T800-480q0-17 11.5-28.5T840-520q17 0 28.5 11.5T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Z" />
+  </svg>
+);
+
+const ICON_DOWNLOAD = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    height="18px"
+    viewBox="0 -960 960 960"
+    width="18px"
+    fill="currentColor"
+  >
+    <path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z" />
+  </svg>
+);
+
+interface PlaygroundProps {
+  sendMessageHandler?: (msg: string, role: string) => Promise<void>;
+}
+
+export interface PlaygroundRef {
+  renderMapQuery: (params: MapParams) => void;
+  setInputField: (message: string) => void;
+  addMessage: (role: string, message: string) => number;
+  updateMessageContent: (index: number, content: string) => void;
+  updateMessageThinking: (
+    index: number,
+    thinking: string,
+    show: boolean,
+  ) => void;
+  scrollToTheEnd: () => void;
+  setChatState: (state: ChatState) => void;
+  sendMessageHandler?: (msg: string, role: string) => Promise<void>;
+}
+
+/**
+ * Playground component for travel planning.
+ */
+const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
+  ({ sendMessageHandler }, ref) => {
+    const [chatState, setChatStateInternal] = useState<ChatState>(
+      ChatState.IDLE,
+    );
+    const [isPlanOpen, setIsPlanOpen] = useState(false);
+    const [inputMessage, setInputMessage] = useState("");
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [itinerary, setItinerary] = useState<ItineraryDay[]>([]);
+    const [mapSrc, setMapSrc] = useState<string>("about:blank");
+
+    const anchorRef = useRef<HTMLDivElement>(null);
+    const planRef = useRef<HTMLDivElement>(null);
+    const exportButtonRef = useRef<HTMLButtonElement>(null);
+    const messageElementsRef = useRef<HTMLDivElement[]>([]);
+    const handlerRef = useRef<
+      ((msg: string, role: string) => Promise<void>) | undefined
+    >(sendMessageHandler);
+    const messageCountRef = useRef<number>(0);
+
+    // Update handlerRef when sendMessageHandler prop changes
+    useEffect(() => {
+      handlerRef.current = sendMessageHandler;
+    }, [sendMessageHandler]);
+
+    // Load saved state on mount
+    useEffect(() => {
+      const savedState = loadFromLocalStorage();
+      if (savedState) {
+        // Restore messages with proper roles - handle backward compatibility
+        const restoredMessages = savedState.messages.map((savedMsg) => {
+          let role = "user";
+          let content = "";
+
+          if (typeof savedMsg === "string") {
+            // Old format - assume user message
+            content = savedMsg;
+          } else {
+            // New format with role and content
+            role = savedMsg.role || "user";
+            content = savedMsg.content || "";
+          }
+
+          return { role, content, thinking: "", showThinking: false };
+        });
+
+        setMessages(restoredMessages);
+        messageCountRef.current = restoredMessages.length;
+
+        // Restore itinerary - ensure proper typing
+        const restoredItinerary = savedState.itinerary.map((day) => ({
+          day: day.day || 1,
+          title: day.title || "Untitled Day",
+          activities:
+            day.activities?.map((activity) => ({
+              location: activity.location || "",
+              description: activity.description || "",
+              time: activity.time,
+            })) || [],
+        })) as ItineraryDay[];
+
+        setItinerary(restoredItinerary);
+        setInputMessage(savedState.inputMessage);
+
+        // If we have an itinerary, don't open modal on load
+        if (restoredItinerary.length > 0) {
+          setIsPlanOpen(false);
+        }
+      }
+    }, []);
+
+    // Save state whenever it changes
+    useEffect(() => {
+      const state: SavedState = {
+        messages,
+        itinerary,
+        inputMessage,
+        timestamp: Date.now(),
+      };
+      saveToLocalStorage(state);
+    }, [messages, itinerary, inputMessage]);
+
+    const scrollToTheEnd = useCallback(() => {
+      if (anchorRef.current) {
+        anchorRef.current.scrollIntoView({
+          behavior: "smooth",
+          block: "end",
+        });
+      }
+    }, []);
+
+    const renderMapQuery = useCallback((params: MapParams) => {
+      console.log('renderMapQuery called with params:', params);
+      const MAPS_API_KEY = "AIzaSyC7c1m_Jyz3uw6lbIQUNuH3e6o0NKc_8hk";
+      let src = "";
+
+      if (params.location === "") {
+        setMapSrc("about:blank");
+        setItinerary([]);
+        setIsPlanOpen(false);
+        return;
+      }
+
+      if (params.itinerary) {
+        console.log('Setting itinerary with', params.itinerary.length, 'days');
+        const newItinerary = params.itinerary.map((day) => ({
+          day: day.day || 1,
+          title: day.title || "Untitled Day",
+          activities:
+            day.activities?.map((activity) => ({
+              location: activity.location || "",
+              description: activity.description || "",
+              time: activity.time,
+            })) || [],
+        })) as ItineraryDay[];
+        setItinerary(newItinerary);
+        setIsPlanOpen(true);
+        console.log('Itinerary state updated and modal opened');
+      }
+
+      if (params.location) {
+        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${params.location}`;
+      } else if (params.origin && params.destination) {
+        src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${params.origin}&destination=${params.destination}`;
+      } else if (params.search) {
+        src = `https://www.google.com/maps/embed/v1/search?key=${MAPS_API_KEY}&q=${params.search}`;
+        console.log('Setting map src for search:', src);
+      }
+
+      if (src) {
+        setMapSrc(src);
+        console.log('Map src updated');
+      }
+    }, []);
+
+    const setInputField = useCallback((message: string) => {
+      setInputMessage(message.trim());
+    }, []);
+
+    const addMessage = useCallback(
+      (role: string, message: string) => {
+        const newMessage: Message = {
+          role: role.trim(),
+          content: message,
+          thinking: "",
+          showThinking: false,
+        };
+
+        // Get the index BEFORE adding the message using the ref
+        const newIndex = messageCountRef.current;
+
+        setMessages((prev) => {
+          const newMessages = [...prev, newMessage];
+          return newMessages;
+        });
+
+        // Increment the ref immediately so the next call gets the correct index
+        messageCountRef.current = newIndex + 1;
+
+        setTimeout(scrollToTheEnd, 0);
+
+        // Return the index of the newly added message
+        return newIndex;
+      },
+      [scrollToTheEnd],
+    );
+
+    const updateMessageContent = useCallback(
+      (index: number, content: string) => {
+        setMessages((prev) => {
+          const newMessages = [...prev];
+          if (newMessages[index]) {
+            newMessages[index] = { ...newMessages[index], content };
+          }
+          return newMessages;
+        });
+      },
+      [],
+    );
+
+    const updateMessageThinking = useCallback(
+      (index: number, thinking: string, show: boolean) => {
+        setMessages((prev) => {
+          const newMessages = [...prev];
+          if (newMessages[index]) {
+            newMessages[index] = {
+              ...newMessages[index],
+              thinking,
+              showThinking: show,
+            };
+          }
+          return newMessages;
+        });
+      },
+      [],
+    );
+
+    const setChatState = useCallback((state: ChatState) => {
+      setChatStateInternal(state);
+    }, []);
+
+    const sendMessageAction = useCallback(
+      async (message?: string, role?: string) => {
+        if (chatState !== ChatState.IDLE) return;
+
+        setChatStateInternal(ChatState.GENERATING);
+
+        let msg = "";
+        if (message) {
+          msg = message.trim();
+        } else {
+          // get message and empty the field
+          msg = inputMessage.trim();
+          setInputMessage("");
+        }
+
+        if (msg.length === 0) {
+          setChatStateInternal(ChatState.IDLE);
+          return;
+        }
+
+        const msgRole = role ? role.toLowerCase() : "user";
+
+        if (msgRole === "user" && msg) {
+          addMessage(msgRole, msg);
+        }
+
+        // Use the handler from handlerRef (which gets updated externally or via props)
+        if (handlerRef.current) {
+          await handlerRef.current(msg, msgRole);
+        }
+
+        setChatStateInternal(ChatState.IDLE);
+      },
+      [chatState, inputMessage, addMessage],
+    );
+
+    const inputKeyDownAction = useCallback(
+      (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          sendMessageAction();
+        }
+      },
+      [sendMessageAction],
+    );
+
+    const focusOnLocation = useCallback(
+      (location: string) => {
+        if (!location) return;
+        setIsPlanOpen(false); // Close the modal to see the map
+        renderMapQuery({ location });
+      },
+      [renderMapQuery],
+    );
+
+    const resetSession = useCallback(() => {
+      if (
+        confirm(
+          "Are you sure you want to reset the session? This will clear all chat history and map data.",
+        )
+      ) {
+        // Clear localStorage
+        clearLocalStorage();
+
+        // Clear current state
+        setMessages([]);
+        setItinerary([]);
+        setInputMessage("");
+        setIsPlanOpen(false);
+        setChatStateInternal(ChatState.IDLE);
+        messageCountRef.current = 0; // Reset message counter
+
+        // Clear map
+        renderMapQuery({ location: "World" });
+
+        // Set a default example prompt
+        setInputField(
+          EXAMPLE_PROMPTS[Math.floor(Math.random() * EXAMPLE_PROMPTS.length)],
+        );
+      }
+    }, [renderMapQuery, setInputField]);
+
+    const exportToPDF = useCallback(async () => {
+      const planElement = planRef.current;
+      if (!planElement) {
+        console.error("Plan element not found");
+        return;
+      }
+
+      const exportButton = exportButtonRef.current;
+      if (exportButton) {
+        exportButton.disabled = true;
+        exportButton.innerHTML = "Exporting...";
+      }
+
+      try {
+        const canvas = await html2canvas(planElement as HTMLElement, {
+          scale: 2,
+          useCORS: true,
+        });
+
+        const imgData = canvas.toDataURL("image/png");
+        const pdf = new jsPDF({
+          orientation: "p",
+          unit: "mm",
+          format: "a4",
+        });
+
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const canvasWidth = canvas.width;
+        const canvasHeight = canvas.height;
+        const ratio = canvasWidth / canvasHeight;
+        const imgHeight = pdfWidth / ratio;
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, "PNG", 0, position, pdfWidth, imgHeight);
+        heightLeft -= pdfHeight;
+
+        while (heightLeft > 0) {
+          position = -heightLeft;
+          pdf.addPage();
+          pdf.addImage(imgData, "PNG", 0, position, pdfWidth, imgHeight);
+          heightLeft -= pdfHeight;
+        }
+        pdf.save("trip-itinerary.pdf");
+      } catch (error) {
+        console.error("Failed to export PDF:", error);
+      } finally {
+        if (exportButton) {
+          exportButton.disabled = false;
+          exportButton.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="currentColor"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg> Export PDF`;
+        }
+      }
+    }, []);
+
+    // Expose methods via ref
+    useImperativeHandle(
+      ref,
+      () => ({
+        renderMapQuery,
+        setInputField,
+        addMessage,
+        updateMessageContent,
+        updateMessageThinking,
+        scrollToTheEnd,
+        setChatState,
+        get sendMessageHandler() {
+          return handlerRef.current;
+        },
+        set sendMessageHandler(handler) {
+          handlerRef.current = handler;
+        },
+      }),
+      [
+        renderMapQuery,
+        setInputField,
+        addMessage,
+        updateMessageContent,
+        updateMessageThinking,
+        scrollToTheEnd,
+        setChatState,
+      ],
+    );
+
+    const renderPlanModal = () => {
+      return (
+        <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50">
+          <div className="bg-white dark:bg-black w-[90vw] h-[90vh] max-w-[1200px] rounded-xl relative flex flex-col shadow-xl overflow-hidden dark:border dark:border-gray-700">
+            <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center flex-shrink-0">
+              <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
+                Trip Itinerary
+              </h2>
+              <div className="flex items-center gap-4">
+                <button
+                  ref={exportButtonRef}
+                  className="bg-black dark:bg-white text-white dark:text-black border-none rounded-2xl px-4 py-2 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-gray-800 dark:hover:bg-gray-200 flex items-center gap-2 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed"
+                  onClick={exportToPDF}
+                >
+                  {ICON_DOWNLOAD} Export PDF
+                </button>
+                <button
+                  className="bg-transparent border-none text-3xl leading-none cursor-pointer text-gray-600 dark:text-gray-400 p-0 m-0 -mx-1 hover:text-gray-900 dark:hover:text-gray-100"
+                  onClick={() => setIsPlanOpen(false)}
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+            <div
+              id="plan"
+              ref={planRef}
+              className="flex-1 overflow-auto p-6 bg-white dark:bg-black"
+            >
+              {itinerary.length === 0 ? (
+                <p className="text-gray-600 dark:text-gray-400">
+                  Ask travel chat to create a plan, and your detailed itinerary
+                  will appear here.
+                </p>
+              ) : (
+                itinerary.map((day, dayIndex) => (
+                  <div key={dayIndex} className="mb-8">
+                    <h3 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-6 pb-2 border-b-2 border-black dark:border-white inline-block">
+                      Day {day.day}: {day.title}
+                    </h3>
+                    <div className="relative pl-6 border-l-2 border-gray-200 dark:border-gray-700">
+                      {day.activities.map((activity, activityIndex) => (
+                        <div
+                          key={activityIndex}
+                          className="relative flex mb-6 cursor-pointer transition-transform duration-200 ease-in-out hover:translate-x-1"
+                          onClick={() => focusOnLocation(activity.location)}
+                        >
+                          <div className="absolute -left-[32px] top-1 w-4 h-4 rounded-full bg-black dark:bg-white border-2 border-white dark:border-black"></div>
+                          <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg flex-1 transition-shadow duration-200 ease-in-out hover:shadow-lg">
+                            <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                              <span className="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full text-xs font-bold text-gray-700 dark:text-gray-300 flex-shrink-0">
+                                {activity.time || ""}
+                              </span>
+                              <span className="font-bold text-lg text-gray-900 dark:text-gray-100 text-right flex-grow-1">
+                                {activity.location}
+                              </span>
+                            </div>
+                            <div className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+                              {activity.description}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    return (
+      <div className="border-t border-gray-200 dark:border-gray-700 h-screen flex flex-row flex-1">
+        <div className="flex flex-col flex-shrink-0 w-[500px] overflow-hidden border-r border-gray-200 dark:border-gray-700">
+          <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+            <h3 className="m-0 font-medium text-lg text-gray-900 dark:text-gray-100">
+              Travel Chat
+            </h3>
+            <div className="flex items-center gap-2">
+              {itinerary.length > 0 && (
+                <button
+                  className="bg-black dark:bg-white text-white dark:text-black border-none rounded-2xl px-3 py-1.5 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-gray-800 dark:hover:bg-gray-200"
+                  onClick={() => setIsPlanOpen(true)}
+                >
+                  View Plan
+                </button>
+              )}
+              <button
+                className="bg-red-600 text-white border-none rounded-2xl px-3 py-1.5 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-red-700 ml-2"
+                onClick={resetSession}
+              >
+                Reset Session
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-auto flex flex-col gap-5 p-2 pt-6">
+              {messages.map((msg, index) => (
+                <div
+                  key={index}
+                  className={`flex flex-col gap-2 p-3 rounded-2xl max-w-[85%] break-words ${
+                    msg.role === "user"
+                      ? "bg-black dark:bg-white text-white dark:text-black self-end rounded-br-md"
+                      : msg.role === "assistant"
+                        ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 self-start rounded-bl-md"
+                        : msg.role === "system-ask"
+                          ? "bg-transparent text-gray-900 dark:text-gray-100 border border-gray-400 dark:border-gray-600 self-end rounded-br-md"
+                          : "bg-red-600 text-white self-start rounded-bl-md"
+                  }`}
+                  ref={(el) => {
+                    if (el) messageElementsRef.current[index] = el;
+                  }}
+                >
+                  {msg.thinking && (
+                    <details
+                      className={`bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl p-3 mt-1.5 ${msg.showThinking ? "" : "hidden"}`}
+                      open={msg.showThinking}
+                    >
+                      <summary className="cursor-pointer">Thinking...</summary>
+                      <div dangerouslySetInnerHTML={{ __html: msg.thinking }} />
+                    </details>
+                  )}
+                  <div
+                    className="text-sm leading-6"
+                    dangerouslySetInnerHTML={{ __html: msg.content }}
+                  />
+                </div>
+              ))}
+              <div id="anchor" ref={anchorRef}></div>
+            </div>
+
+            <div className="flex flex-col">
+              <div
+                id="chatStatus"
+                className={`bg-gray-100 dark:bg-gray-800 p-2 flex items-center justify-start content-center flex-row flex-wrap font-bold text-sm ${chatState === ChatState.IDLE ? "hidden" : ""}`}
+              >
+                {chatState === ChatState.GENERATING && (
+                  <>{ICON_BUSY} Generating...</>
+                )}
+                {chatState === ChatState.THINKING && (
+                  <>{ICON_BUSY} Thinking...</>
+                )}
+                {chatState === ChatState.EXECUTING && (
+                  <>{ICON_BUSY} Executing...</>
+                )}
+              </div>
+              <div className="flex p-4 border-t border-gray-200 dark:border-gray-700 h-20">
+                <input
+                  type="text"
+                  id="messageInput"
+                  className="flex-grow px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-2xl mr-3 text-sm bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-black dark:focus:ring-white"
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyDown={inputKeyDownAction}
+                  placeholder="Type your message..."
+                  autoComplete="off"
+                />
+                <button
+                  id="sendButton"
+                  className={`p-2 h-12 bg-black dark:bg-white text-white dark:text-black border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center ${
+                    chatState !== ChatState.IDLE
+                      ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed"
+                      : ""
+                  }`}
+                  onClick={() => sendMessageAction()}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    height="30px"
+                    viewBox="0 -960 960 960"
+                    width="30px"
+                    fill="currentColor"
+                  >
+                    <path d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 flex flex-col">
+          <iframe
+            className="w-full h-full border-0 outline-0 shadow-none m-0 p-0 bg-transparent flex-1"
+            src={mapSrc || undefined}
+            allowFullScreen={true}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
+        {isPlanOpen && renderPlanModal()}
+      </div>
+    );
+  },
+);
+
+Playground.displayName = "Playground";
+
+export default Playground;

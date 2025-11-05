@@ -1,0 +1,330 @@
+@import "tailwindcss";
+@import url("https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap");
+/*
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+} */
+
+html {
+    height: 100%;
+    display: flex;
+    font-family: "Google Sans Text", "Google Sans";
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    margin: 0;
+    overflow: hidden;
+
+    /* Light mode colors */
+    --color-bg: #fff;
+    --color-text: #000;
+
+    --color-inv-bg: #000;
+    --color-inv-text: #fff;
+    --color-inv-bg2: #333;
+    --color-inv-text2: #ccc;
+
+    --color-accent: #000;
+    --color-accent2: #444;
+    --color-accent-disabled: #aaa;
+    --color-accent-text: #fff;
+    --color-sidebar-border: #ddd;
+
+    --color-bg2: #f0f0f0;
+    --color-text2: #333;
+    --color-bg3: #dadada;
+    --color-text3: #333;
+}
+
+@media (prefers-color-scheme: dark) {
+    body {
+        /* Dark mode colors */
+        --color-bg: #000;
+        --color-text: #fff;
+
+        --color-inv-bg: #fff;
+        --color-inv-text: #000;
+        --color-inv-bg2: #aaa;
+        --color-inv-text2: #222;
+
+        --color-accent: #fff;
+        --color-accent2: #ccc;
+        --color-accent-disabled: #aaa;
+        --color-accent-text: #000;
+        --color-sidebar-border: #333;
+
+        --color-bg2: #333;
+        --color-text2: #f0f0f0;
+        --color-bg3: #4b4b4b;
+        --color-text3: #f0f0f0;
+    }
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(170, 170, 170, 0.7);
+    border-radius: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+    ::-webkit-scrollbar-thumb {
+        background: rgba(130, 130, 130, 0.7);
+    }
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+body {
+    background-color: #fff;
+    color: #000;
+
+    --code-bg: #222;
+    --code-text: #ccc;
+
+    --code-editor-bg: #f0f0f0;
+    --code-editor-text: #333;
+
+    --color-error-bg: #ff3326;
+    --color-error-text: #000;
+}
+
+@media (prefers-color-scheme: dark) {
+    body {
+        background-color: #000;
+        color: #fff;
+        --code-editor-bg: #333;
+        --code-editor-text: #f0f0f0;
+    }
+}
+
+.hidden {
+    display: none !important;
+}
+
+#root {
+    height: 100vh;
+    overflow: hidden;
+}
+
+#editor {
+    position: relative;
+    overflow: auto;
+    background-color: #1c1b1b;
+
+    flex-direction: column;
+    flex: 1;
+
+    header {
+        flex: 0;
+    }
+
+    .code-container {
+        width: max-content;
+        position: relative;
+    }
+
+    .code-syntax,
+    .code-editor {
+        flex: 1 1 100%;
+        white-space: pre;
+
+        font-family: monospace;
+        font-feature-settings: normal;
+        font-kerning: auto;
+        font-optical-sizing: auto;
+        font-palette: normal;
+        font-size: 14px;
+        font-size-adjust: none;
+        font-stretch: 100%;
+        font-style: normal;
+        font-synthesis-small-caps: auto;
+        font-synthesis-style: auto;
+        font-synthesis-weight: auto;
+        font-variant-alternates: normal;
+        font-variant-caps: normal;
+        font-variant-east-asian: normal;
+        font-variant-emoji: normal;
+        font-variant-ligatures: normal;
+        font-variant-numeric: normal;
+        font-variant-position: normal;
+        font-variation-settings: normal;
+        font-weight: 400;
+        -webkit-font-smoothing: auto;
+    }
+    .code-syntax {
+        pointer-events: none;
+    }
+    .code-editor {
+        background: transparent;
+        color: transparent;
+        caret-color: var(--code-text);
+
+        display: flex;
+
+        position: absolute;
+        top: 0;
+        left: 0;
+        flex: 1;
+        overflow: hidden;
+        width: -webkit-fill-available;
+        height: -webkit-fill-available;
+    }
+}
+
+#editor textarea {
+    background-color: var(--code-editor-bg);
+    color: var(--code-editor-text);
+    padding: 14px;
+
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+canvas {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+}
+
+@media only screen and (max-width: 900px) {
+    #editor {
+        display: none !important;
+    }
+}
+
+/**
+ * Code Syntax Highlighting
+ *****************************************************************************/
+
+pre code.hljs {
+    display: block;
+    overflow-x: auto;
+    padding: 1em;
+}
+code.hljs {
+    padding: 3px 5px;
+}
+/*!
+  Theme: StackOverflow Dark
+  Description: Dark theme as used on stackoverflow.com
+  Author: stackoverflow.com
+  Maintainer: @Hirse
+  Website: https://github.com/StackExchange/Stacks
+  License: MIT
+  Updated: 2021-05-15
+
+  Updated for @stackoverflow/stacks v0.64.0
+  Code Blocks: /blob/v0.64.0/lib/css/components/_stacks-code-blocks.less
+  Colors: /blob/v0.64.0/lib/css/exports/_stacks-constants-colors.less
+*/
+.hljs {
+    /* var(--highlight-color) */
+    color: #fff;
+    /* var(--highlight-bg) */
+    background: #1c1b1b;
+}
+.hljs-subst {
+    /* var(--highlight-color) */
+    color: #fff;
+}
+.hljs-comment {
+    /* var(--highlight-comment) */
+    color: #999;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword,
+.hls-doctag,
+.hljs-section {
+    /* var(--highlight-keyword) */
+    color: #88aece;
+}
+.hljs-attr {
+    /* var(--highlight-attribute); */
+    color: #88aece;
+}
+.hljs-attribute {
+    /* var(--highlight-symbol) */
+    color: #c59bc1;
+}
+.hljs-name,
+.hljs-type,
+.hljs-number,
+.hljs-selector-id,
+.hljs-quote,
+.hljs-template-tag {
+    /* var(--highlight-namespace) */
+    color: #f08d49;
+}
+.hljs-selector-class {
+    /* var(--highlight-keyword) */
+    color: #88aece;
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-symbol,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-link,
+.hljs-selector-attr {
+    /* var(--highlight-variable) */
+    color: #b5bd68;
+}
+.hljs-meta,
+.hljs-selector-pseudo {
+    /* var(--highlight-keyword) */
+    color: #88aece;
+}
+.hljs-built_in,
+.hljs-title,
+.hljs-literal {
+    /* var(--highlight-literal) */
+    color: #f08d49;
+}
+.hljs-bullet,
+.hljs-code {
+    /* var(--highlight-punctuation) */
+    color: #ccc;
+}
+.hljs-meta .hljs-string {
+    /* var(--highlight-variable) */
+    color: #b5bd68;
+}
+.hljs-deletion {
+    /* var(--highlight-deletion) */
+    color: #de7176;
+}
+.hljs-addition {
+    /* var(--highlight-addition) */
+    color: #76c490;
+}
+.hljs-emphasis {
+    font-style: italic;
+}
+.hljs-strong {
+    font-weight: bold;
+}
+.hljs-formula,
+.hljs-operator,
+.hljs-params,
+.hljs-property,
+.hljs-punctuation,
+.hljs-tag {
+    /* purposely ignored */
+}
