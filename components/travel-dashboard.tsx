@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { ItineraryForm } from "./itinerary-form";
 import { ItineraryCard } from "./itinerary-card";
 import { MapPin, Plus, Leaf, Filter, LayoutGrid, List } from "lucide-react";
+import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 interface Itinerary {
   id: string;
@@ -37,33 +40,36 @@ export function TravelDashboard() {
   useEffect(() => {
     const loadItineraries = async () => {
       try {
-        const response = await fetch('/api/itinerary');
-        if (!response.ok) throw new Error('Failed to load itineraries');
+        const response = await fetch("/api/itinerary");
+        if (!response.ok) throw new Error("Failed to load itineraries");
 
         const data = await response.json();
 
         // Transform database itineraries to component format
-        const transformedItineraries: Itinerary[] = data.itineraries.map((item: any) => {
-          const days = item.days as any[];
-          const firstDay = days[0];
-          const lastDay = days[days.length - 1];
+        const transformedItineraries: Itinerary[] = data.itineraries.map(
+          (item: any) => {
+            const days = item.days as any[];
+            const firstDay = days[0];
+            const lastDay = days[days.length - 1];
 
-          return {
-            id: item.id.toString(),
-            title: item.title,
-            destination: item.destination || 'Unknown',
-            startDate: item.createdAt, // Using creation date as start
-            endDate: item.updatedAt, // Using update date as end
-            activities: firstDay?.activities?.map((a: any) => a.location) || [],
-            budget: undefined,
-            savedTrips: true,
-            createdAt: new Date(item.createdAt),
-          };
-        });
+            return {
+              id: item.id.toString(),
+              title: item.title,
+              destination: item.destination || "Unknown",
+              startDate: item.createdAt, // Using creation date as start
+              endDate: item.updatedAt, // Using update date as end
+              activities:
+                firstDay?.activities?.map((a: any) => a.location) || [],
+              budget: undefined,
+              savedTrips: true,
+              createdAt: new Date(item.createdAt),
+            };
+          },
+        );
 
         setItineraries(transformedItineraries);
       } catch (error) {
-        console.error('Error loading itineraries:', error);
+        console.error("Error loading itineraries:", error);
       } finally {
         setIsLoading(false);
       }
@@ -75,39 +81,39 @@ export function TravelDashboard() {
   const handleAddItinerary = async (data: { prompt: string }) => {
     try {
       // Create itinerary in database first
-      const response = await fetch('/api/itinerary', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/itinerary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           days: [], // Empty initially
-          title: 'New Journey',
+          title: "New Journey",
           destination: null,
           mapLocation: null,
         }),
       });
 
-      if (!response.ok) throw new Error('Failed to create itinerary');
+      if (!response.ok) throw new Error("Failed to create itinerary");
       const { itinerary } = await response.json();
 
       // Navigate to the itinerary page with ID and prompt
       const params = new URLSearchParams({ prompt: data.prompt });
       router.push(`/dashboard/itinerary/${itinerary.id}?${params.toString()}`);
     } catch (error) {
-      console.error('Error creating itinerary:', error);
+      console.error("Error creating itinerary:", error);
     }
   };
 
   const handleDeleteItinerary = async (id: string) => {
     try {
       const response = await fetch(`/api/itinerary/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
 
-      if (!response.ok) throw new Error('Failed to delete itinerary');
+      if (!response.ok) throw new Error("Failed to delete itinerary");
 
       setItineraries(itineraries.filter((i) => i.id !== id));
     } catch (error) {
-      console.error('Error deleting itinerary:', error);
+      console.error("Error deleting itinerary:", error);
     }
   };
 
@@ -146,6 +152,10 @@ export function TravelDashboard() {
       }
       return 0;
     });
+  const handleSignout = async () => {
+    await authClient.signOut();
+    toast.success("Signed out successfully");
+  };
 
   return (
     <div className="min-h-screen  from-background via-background to-muted/30">
@@ -183,6 +193,13 @@ export function TravelDashboard() {
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">New Journey</span>
+            </Button>
+            <Button
+              onClick={handleSignout}
+              className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Logout</span>
             </Button>
           </div>
         </div>
@@ -284,7 +301,9 @@ export function TravelDashboard() {
           <Card className="bg-card/60 border-border/50 backdrop-blur-sm">
             <CardContent className="pt-12 pb-12 text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-              <p className="text-muted-foreground">Loading your itineraries...</p>
+              <p className="text-muted-foreground">
+                Loading your itineraries...
+              </p>
             </CardContent>
           </Card>
         ) : filteredItineraries.length === 0 ? (

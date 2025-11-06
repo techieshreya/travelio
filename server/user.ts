@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
 
 export const signIn = async (email: string, password: string) => {
   try {
@@ -39,3 +40,4 @@ export const signUp = async (name: string, email: string, password: string) => {
     throw error;
   }
 };
+

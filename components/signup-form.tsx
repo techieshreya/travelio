@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
 import { signUp } from "@/server/user"
+import { toast } from "sonner"
 
 const formSchema = z.object({
   name: z
@@ -57,11 +58,21 @@ export function SignUpForm() {
   async function onSubmit(values: FormValues) {
     try {
       setIsLoading(true)
-      await signUp(
-        values.name,
-        values.email,
-        values.password
-      )
+      
+      const { success, message } = await signUp(
+              values.name,
+              values.email,
+              values.password
+            )
+            toast(message);
+            if (success) {
+              router.push("/dashboard");
+            } else {
+              toast(message);
+              form.setError("root", {
+                message: message,
+              });
+            }
     } catch (error) {
       form.setError("root", {
         message: "Something went wrong. Please try again.",

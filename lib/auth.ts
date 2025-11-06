@@ -4,13 +4,12 @@ import { db } from "@/db/drizzle";
 import { nextCookies } from "better-auth/next-js";
 
 export const auth = betterAuth({
-    database: drizzleAdapter(db, {
-        provider: "pg",
-    }),
-    emailAndPassword: { 
-        enabled: true, 
-    }, 
-    plugins: [
-        nextCookies(),
-    ],
-}); 
+  database: drizzleAdapter(db, {
+    provider: "pg",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    autoSignIn: true,
+  },
+  plugins: [nextCookies()],
+});
