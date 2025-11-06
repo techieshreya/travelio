@@ -69,6 +69,8 @@ export interface PlaygroundRef {
   ) => void;
   scrollToTheEnd: () => void;
   setChatState: (state: ChatState) => void;
+  getMessages: () => Array<{ role: string; content: string }>;
+  setMessages: (messages: Array<{ role: string; content: string }>) => void;
   sendMessageHandler?: (msg: string, role: string) => Promise<void>;
 }
 
@@ -167,7 +169,7 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
     }, []);
 
     const renderMapQuery = useCallback((params: MapParams) => {
-      console.log('renderMapQuery called with params:', params);
+      console.log("renderMapQuery called with params:", params);
       const MAPS_API_KEY = "AIzaSyC7c1m_Jyz3uw6lbIQUNuH3e6o0NKc_8hk";
       let src = "";
 
@@ -179,7 +181,7 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
       }
 
       if (params.itinerary) {
-        console.log('Setting itinerary with', params.itinerary.length, 'days');
+        console.log("Setting itinerary with", params.itinerary.length, "days");
         const newItinerary = params.itinerary.map((day) => ({
           day: day.day || 1,
           title: day.title || "Untitled Day",
@@ -192,7 +194,7 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         })) as ItineraryDay[];
         setItinerary(newItinerary);
         setIsPlanOpen(true);
-        console.log('Itinerary state updated and modal opened');
+        console.log("Itinerary state updated and modal opened");
       }
 
       if (params.location) {
@@ -201,12 +203,12 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${params.origin}&destination=${params.destination}`;
       } else if (params.search) {
         src = `https://www.google.com/maps/embed/v1/search?key=${MAPS_API_KEY}&q=${params.search}`;
-        console.log('Setting map src for search:', src);
+        console.log("Setting map src for search:", src);
       }
 
       if (src) {
         setMapSrc(src);
-        console.log('Map src updated');
+        console.log("Map src updated");
       }
     }, []);
 
@@ -415,6 +417,27 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
     }, []);
 
     // Expose methods via ref
+    const getMessages = useCallback(() => {
+      return messages.map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      }));
+    }, [messages]);
+
+    const setMessagesFromExternal = useCallback(
+      (newMessages: Array<{ role: string; content: string }>) => {
+        const formattedMessages = newMessages.map((msg) => ({
+          role: msg.role,
+          content: msg.content,
+          thinking: "",
+          showThinking: false,
+        }));
+        setMessages(formattedMessages);
+        messageCountRef.current = formattedMessages.length;
+      },
+      [],
+    );
+
     useImperativeHandle(
       ref,
       () => ({
@@ -425,6 +448,8 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         updateMessageThinking,
         scrollToTheEnd,
         setChatState,
+        getMessages,
+        setMessages: setMessagesFromExternal,
         get sendMessageHandler() {
           return handlerRef.current;
         },
@@ -440,6 +465,8 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         updateMessageThinking,
         scrollToTheEnd,
         setChatState,
+        getMessages,
+        setMessagesFromExternal,
       ],
     );
 

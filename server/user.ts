@@ -1,6 +1,5 @@
 "use server";
 
-import { success } from "zod";
 import { auth } from "@/lib/auth";
 
 export const signIn = async (email: string, password: string) => {
@@ -21,12 +20,22 @@ export const signIn = async (email: string, password: string) => {
   }
 };
 
-export const signUp = async (email: string, password: string, name: string) => {
-  await auth.api.signUpEmail({
-    body: {
-      email,
-      password,
-      name,
-    },
-  });
+export const signUp = async (name: string, email: string, password: string) => {
+  try {
+    console.log("signUp called", email, password, name);
+    await auth.api.signUpEmail({
+      body: {
+        email,
+        password,
+        name,
+      },
+    });
+    return {
+          success: true,
+          message: "sign Up Successfully",
+    };
+  } catch (error) {
+    console.error(error);
+    throw error;
+  }
 };

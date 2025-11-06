@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { MapPin, Calendar, Trash2, ChevronRight, Bookmark, DollarSign } from "lucide-react"
@@ -24,6 +25,7 @@ interface ItineraryCardProps {
 }
 
 export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = false }: ItineraryCardProps) {
+  const router = useRouter()
   const startDate = new Date(itinerary.startDate)
   const endDate = new Date(itinerary.endDate)
   const daysCount = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
@@ -31,6 +33,10 @@ export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = 
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  }
+
+  const handleViewDetails = () => {
+    router.push(`/dashboard/itinerary/${itinerary.id}`)
   }
 
   if (isListView) {
@@ -156,6 +162,7 @@ export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = 
         {/* Actions */}
         <div className="flex gap-2 pt-2">
           <Button
+            onClick={handleViewDetails}
             className="flex-1 gap-1 bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20"
             variant="ghost"
           >

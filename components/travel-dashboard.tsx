@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,19 +22,9 @@ interface Itinerary {
 }
 
 export function TravelDashboard() {
-  const [itineraries, setItineraries] = useState<Itinerary[]>([
-    {
-      id: "1",
-      title: "Mountain Retreat",
-      destination: "Swiss Alps",
-      startDate: "2025-06-15",
-      endDate: "2025-06-22",
-      activities: ["Hiking", "Mountain biking", "Scenic photography"],
-      budget: 2500,
-      savedTrips: true,
-      createdAt: new Date("2025-01-15"),
-    },
-  ]);
+  const router = useRouter();
+  const [itineraries, setItineraries] = useState<Itinerary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -42,28 +33,82 @@ export function TravelDashboard() {
   );
   const [sortBy, setSortBy] = useState<"date" | "title" | "budget">("date");
 
-  const handleAddItinerary = (data: { prompt: string }) => {
-    const itinerary: Itinerary = {
-      id: Date.now().toString(),
-      title: "AI-Generated Journey",
-      destination: "TBD",
-      startDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0],
-      endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .split("T")[0],
-      activities: [data.prompt],
-      budget: undefined,
-      savedTrips: false,
-      createdAt: new Date(),
+  // Load itineraries from database
+  useEffect(() => {
+    const loadItineraries = async () => {
+      try {
+        const response = await fetch('/api/itinerary');
+        if (!response.ok) throw new Error('Failed to load itineraries');
+
+        const data = await response.json();
+
+        // Transform database itineraries to component format
+        const transformedItineraries: Itinerary[] = data.itineraries.map((item: any) => {
+          const days = item.days as any[];
+          const firstDay = days[0];
+          const lastDay = days[days.length - 1];
+
+          return {
+            id: item.id.toString(),
+            title: item.title,
+            destination: item.destination || 'Unknown',
+            startDate: item.createdAt, // Using creation date as start
+            endDate: item.updatedAt, // Using update date as end
+            activities: firstDay?.activities?.map((a: any) => a.location) || [],
+            budget: undefined,
+            savedTrips: true,
+            createdAt: new Date(item.createdAt),
+          };
+        });
+
+        setItineraries(transformedItineraries);
+      } catch (error) {
+        console.error('Error loading itineraries:', error);
+      } finally {
+        setIsLoading(false);
+      }
     };
-    setItineraries([itinerary, ...itineraries]);
-    setShowForm(false);
+
+    loadItineraries();
+  }, []);
+
+  const handleAddItinerary = async (data: { prompt: string }) => {
+    try {
+      // Create itinerary in database first
+      const response = await fetch('/api/itinerary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          days: [], // Empty initially
+          title: 'New Journey',
+          destination: null,
+          mapLocation: null,
+        }),
+      });
+
+      if (!response.ok) throw new Error('Failed to create itinerary');
+      const { itinerary } = await response.json();
+
+      // Navigate to the itinerary page with ID and prompt
+      const params = new URLSearchParams({ prompt: data.prompt });
+      router.push(`/dashboard/itinerary/${itinerary.id}?${params.toString()}`);
+    } catch (error) {
+      console.error('Error creating itinerary:', error);
+    }
   };
 
-  const handleDeleteItinerary = (id: string) => {
-    setItineraries(itineraries.filter((i) => i.id !== id));
+  const handleDeleteItinerary = async (id: string) => {
+    try {
+      const response = await fetch(`/api/itinerary/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) throw new Error('Failed to delete itinerary');
+
+      setItineraries(itineraries.filter((i) => i.id !== id));
+    } catch (error) {
+      console.error('Error deleting itinerary:', error);
+    }
   };
 
   const handleToggleSave = (id: string) => {
@@ -235,7 +280,14 @@ export function TravelDashboard() {
         </div>
 
         {/* Itineraries List/Grid */}
-        {filteredItineraries.length === 0 ? (
+        {isLoading ? (
+          <Card className="bg-card/60 border-border/50 backdrop-blur-sm">
+            <CardContent className="pt-12 pb-12 text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Loading your itineraries...</p>
+            </CardContent>
+          </Card>
+        ) : filteredItineraries.length === 0 ? (
           <Card className="bg-card/60 border-border/50 backdrop-blur-sm">
             <CardContent className="pt-12 pb-12 text-center">
               <Leaf className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />

@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { type Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { GoogleGenAI, mcpToTool } from '@google/genai';
-import Playground, { type PlaygroundRef } from '@/components/components-react/Playground';
-import { ChatState, marked, EXAMPLE_PROMPTS } from '@/lib/playgroundUtils';
-import { startMcpGoogleMapServer, type MapParams } from '@/components/main/mcp_maps_server';
+import { GoogleGenAI, mcpToTool } from "@google/genai";
+import Playground, {
+  type PlaygroundRef,
+} from "@/components/components-react/Playground";
+import {
+  ChatState,
+  marked,
+  EXAMPLE_PROMPTS,
+  clearLocalStorage,
+} from "@/lib/playgroundUtils";
+import {
+  startMcpGoogleMapServer,
+  type MapParams,
+} from "@/components/main/mcp_maps_server";
+import type { ItineraryDay } from "@/components/main/mcp_maps_server";
 
 async function startClient(transport: Transport) {
   const client = new Client({ name: "AI Studio", version: "1.0.0" });
@@ -54,7 +66,7 @@ const ai = new GoogleGenAI({
 
 function createAiChat(mcpClient: Client) {
   return ai.chats.create({
-    model: 'gemini-2.5-flash',
+    model: "gemini-2.5-flash",
     config: {
       systemInstruction: SYSTEM_INSTRUCTIONS,
       tools: [mcpToTool(mcpClient)],
@@ -62,9 +74,65 @@ function createAiChat(mcpClient: Client) {
   });
 }
 
-export default function TravelPlanner() {
+interface TravelPlannerProps {
+  itineraryId?: string;
+  initialPrompt?: string;
+}
+
+export default function TravelPlanner({
+  itineraryId = "new",
+  initialPrompt,
+}: TravelPlannerProps) {
   const playgroundRef = useRef<PlaygroundRef>(null);
   const mapQueryHandlerRef = useRef<((params: MapParams) => void) | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentItineraryId, setCurrentItineraryId] = useState<number | null>(
+    itineraryId !== "new" ? parseInt(itineraryId) : null,
+  );
+  const router = useRouter();
+  const hasAutoSentPrompt = useRef(false);
+
+  // Auto-save function
+  const saveItinerary = async (
+    itinerary: ItineraryDay[],
+    title?: string,
+    destination?: string,
+    mapLocation?: string,
+    messages?: Array<{ role: string; content: string }>,
+  ) => {
+    try {
+      const targetId =
+        currentItineraryId ||
+        (itineraryId !== "new" ? parseInt(itineraryId) : null);
+
+      if (targetId) {
+        // Update existing itinerary
+        const response = await fetch(`/api/itinerary/${targetId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            days: itinerary,
+            title: title || `Trip to ${destination || "Unknown"}`,
+            destination,
+            mapLocation,
+            messages: messages || [],
+          }),
+        });
+
+        if (!response.ok) throw new Error("Failed to update itinerary");
+        console.log("Itinerary updated with chat messages");
+
+        // Set the ID if not already set
+        if (!currentItineraryId) {
+          setCurrentItineraryId(targetId);
+        }
+      } else {
+        console.warn("No itinerary ID available for saving");
+      }
+    } catch (error) {
+      console.error("Error saving itinerary:", error);
+    }
+  };
 
   useEffect(() => {
     const initializeTravelPlanner = async () => {
@@ -74,15 +142,34 @@ export default function TravelPlanner() {
 
       // Store the handler in a ref so it's always accessible
       mapQueryHandlerRef.current = (params: MapParams) => {
-        console.log('mapQueryHandler called with:', params);
+        console.log("mapQueryHandler called with:", params);
         if (playgroundRef.current) {
           playgroundRef.current.renderMapQuery(params);
+
+          // Auto-save when itinerary is updated
+          if (params.itinerary && params.itinerary.length > 0) {
+            const destination =
+              params.itinerary[0]?.activities[0]?.location || "Unknown";
+
+            // Get current messages from playground
+            const currentMessages = playgroundRef.current.getMessages();
+
+            saveItinerary(
+              params.itinerary,
+              undefined, // title will be auto-generated
+              destination,
+              params.search || params.location,
+              currentMessages,
+            );
+          }
         } else {
-          console.error('playgroundRef.current is null when trying to render map');
+          console.error(
+            "playgroundRef.current is null when trying to render map",
+          );
         }
       };
 
-      playground.renderMapQuery({ location: 'World' });
+      playground.renderMapQuery({ location: "World" });
 
       const [transportA, transportB] = InMemoryTransport.createLinkedPair();
 
@@ -96,21 +183,25 @@ export default function TravelPlanner() {
 
       // Debug: List available tools from MCP server
       const toolsList = await mcpClient.listTools();
-      console.log('MCP Tools available:', toolsList);
-      console.log('Tool schemas:', JSON.stringify(toolsList.tools.map(t => ({
-        name: t.name,
-        inputSchema: t.inputSchema
-      })), null, 2));
+      console.log("MCP Tools available:", toolsList);
+      console.log(
+        "Tool schemas:",
+        JSON.stringify(
+          toolsList.tools.map((t) => ({
+            name: t.name,
+            inputSchema: t.inputSchema,
+          })),
+          null,
+          2,
+        ),
+      );
 
       const aiChat = createAiChat(mcpClient);
 
-      const handler = async (
-        input: string,
-        role: string,
-      ) => {
-        console.log('sendMessageHandler', input, role);
+      const handler = async (input: string, role: string) => {
+        console.log("sendMessageHandler", input, role);
 
-        const messageIndex = playground.addMessage('assistant', '');
+        const messageIndex = playground.addMessage("assistant", "");
         const message = [];
 
         message.push({
@@ -120,10 +211,10 @@ export default function TravelPlanner() {
 
         playground.setChatState(ChatState.GENERATING);
 
-        playground.updateMessageContent(messageIndex, '...');
+        playground.updateMessageContent(messageIndex, "...");
 
-        let newCode = '';
-        let thought = '';
+        let newCode = "";
+        let thought = "";
 
         try {
           const res = await aiChat.sendMessageStream({ message });
@@ -132,7 +223,11 @@ export default function TravelPlanner() {
             for (const candidate of chunk.candidates ?? []) {
               for (const part of candidate.content?.parts ?? []) {
                 if (part.functionCall) {
-                  console.log('FUNCTION CALL:', part.functionCall.name, part.functionCall.args);
+                  console.log(
+                    "FUNCTION CALL:",
+                    part.functionCall.name,
+                    part.functionCall.args,
+                  );
                 }
 
                 if (part.thought) {
@@ -140,7 +235,11 @@ export default function TravelPlanner() {
                   if (part.text) {
                     thought += part.text;
                     const parsedThought = await marked.parse(thought);
-                    playground.updateMessageThinking(messageIndex, parsedThought, true);
+                    playground.updateMessageThinking(
+                      messageIndex,
+                      parsedThought,
+                      true,
+                    );
                     playground.scrollToTheEnd();
                   }
                 } else if (part.text) {
@@ -155,9 +254,9 @@ export default function TravelPlanner() {
           }
         } catch (error) {
           const e = error as Error & { message: string };
-          console.error('GenAI SDK Error:', e.message);
+          console.error("GenAI SDK Error:", e.message);
           let message = e.message;
-          const splitPos = e.message.indexOf('{');
+          const splitPos = e.message.indexOf("{");
           if (splitPos > -1) {
             const msgJson = e.message.substring(splitPos);
             try {
@@ -167,10 +266,10 @@ export default function TravelPlanner() {
                 message = await marked.parse(message);
               }
             } catch (parseError) {
-              console.error('Unable to parse the error message:', parseError);
+              console.error("Unable to parse the error message:", parseError);
             }
           }
-          const errorIndex = playground.addMessage('error', '');
+          const errorIndex = playground.addMessage("error", "");
           playground.updateMessageContent(errorIndex, message);
         }
 
@@ -179,7 +278,7 @@ export default function TravelPlanner() {
 
         // If the answer was empty, show "Done"
         if (newCode.trim().length === 0) {
-          playground.updateMessageContent(messageIndex, 'Done');
+          playground.updateMessageContent(messageIndex, "Done");
         }
 
         playground.setChatState(ChatState.IDLE);
@@ -188,13 +287,79 @@ export default function TravelPlanner() {
       // Store the handler directly on the playground ref so it can be called
       playground.sendMessageHandler = handler;
 
-      playground.setInputField(
-        EXAMPLE_PROMPTS[Math.floor(Math.random() * EXAMPLE_PROMPTS.length)],
-      );
+      // Load existing itinerary if we have an ID
+      if (itineraryId !== "new") {
+        const id = parseInt(itineraryId);
+        if (!isNaN(id)) {
+          try {
+            const response = await fetch(`/api/itinerary/${id}`);
+            if (response.ok) {
+              const data = await response.json();
+              const { itinerary } = data;
+
+              // Set the itinerary in the playground
+              if (itinerary.days && itinerary.days.length > 0) {
+                playground.renderMapQuery({
+                  itinerary: itinerary.days,
+                  location: itinerary.mapLocation || undefined,
+                });
+              }
+
+              // Restore chat messages if they exist
+              if (
+                itinerary.messages &&
+                Array.isArray(itinerary.messages) &&
+                itinerary.messages.length > 0
+              ) {
+                playground.setMessages(itinerary.messages);
+                console.log(
+                  "Restored",
+                  itinerary.messages.length,
+                  "chat messages from database",
+                );
+              }
+            }
+          } catch (error) {
+            console.error("Error loading itinerary:", error);
+          }
+        }
+      }
+
+      // Set input field with initial prompt or example
+      if (initialPrompt) {
+        playground.setInputField(initialPrompt);
+
+        // Auto-send the prompt after a short delay to ensure everything is initialized
+        if (!hasAutoSentPrompt.current) {
+          hasAutoSentPrompt.current = true;
+          setTimeout(() => {
+            if (playground.sendMessageHandler) {
+              playground.sendMessageHandler(initialPrompt, "user");
+            }
+          }, 500);
+        }
+      } else {
+        playground.setInputField(
+          EXAMPLE_PROMPTS[Math.floor(Math.random() * EXAMPLE_PROMPTS.length)],
+        );
+      }
     };
 
     initializeTravelPlanner();
-  }, []);
+  }, [initialPrompt, itineraryId]);
 
-  return <Playground ref={playgroundRef} />
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 dark:border-gray-100 mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-400">
+            Loading itinerary...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <Playground ref={playgroundRef} />;
 }

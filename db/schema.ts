@@ -1,4 +1,11 @@
-import { pgTable, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  jsonb,
+  serial,
+} from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -60,4 +67,19 @@ export const verification = pgTable("verification", {
     .notNull(),
 });
 
-
+export const itinerary = pgTable("itinerary", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  destination: text("destination"),
+  days: jsonb("days").notNull(), // Store the itinerary days as JSON
+  messages: jsonb("messages"), // Store chat messages as JSON
+  mapLocation: text("map_location"), // Store map query params
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});

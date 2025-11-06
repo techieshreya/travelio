@@ -31,7 +31,6 @@ export function ItineraryForm({ onSubmit, onCancel }: ItineraryFormProps) {
         prompt: prompt.trim(),
       });
       setPrompt("");
-      router.push("/itinerary");
     }
   };
 
