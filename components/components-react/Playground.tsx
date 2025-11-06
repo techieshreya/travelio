@@ -472,22 +472,36 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
 
     const renderPlanModal = () => {
       return (
-        <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50">
-          <div className="bg-white dark:bg-black w-[90vw] h-[90vh] max-w-[1200px] rounded-xl relative flex flex-col shadow-xl overflow-hidden dark:border dark:border-gray-700">
-            <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center flex-shrink-0">
-              <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50">
+          <div className="bg-card border border-border/50 w-[90vw] h-[90vh] max-w-[1200px] rounded-xl relative flex flex-col shadow-2xl overflow-hidden backdrop-blur-sm">
+            <div className="p-6 border-b border-border/50 flex justify-between items-center flex-shrink-0 bg-card/80 backdrop-blur-sm">
+              <h2 className="text-2xl font-semibold text-foreground flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-6 h-6 text-primary"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+                  />
+                </svg>
                 Trip Itinerary
               </h2>
               <div className="flex items-center gap-4">
                 <button
                   ref={exportButtonRef}
-                  className="bg-black dark:bg-white text-white dark:text-black border-none rounded-2xl px-4 py-2 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-gray-800 dark:hover:bg-gray-200 flex items-center gap-2 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground border-none rounded-full px-4 py-2 cursor-pointer text-sm font-medium transition-colors duration-200 flex items-center gap-2 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed"
                   onClick={exportToPDF}
                 >
                   {ICON_DOWNLOAD} Export PDF
                 </button>
                 <button
-                  className="bg-transparent border-none text-3xl leading-none cursor-pointer text-gray-600 dark:text-gray-400 p-0 m-0 -mx-1 hover:text-gray-900 dark:hover:text-gray-100"
+                  className="bg-transparent border-none text-3xl leading-none cursor-pointer text-muted-foreground p-0 m-0 -mx-1 hover:text-foreground transition-colors"
                   onClick={() => setIsPlanOpen(false)}
                 >
                   &times;
@@ -497,37 +511,53 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
             <div
               id="plan"
               ref={planRef}
-              className="flex-1 overflow-auto p-6 bg-white dark:bg-black"
+              className="flex-1 overflow-auto p-6 bg-background/50"
             >
               {itinerary.length === 0 ? (
-                <p className="text-gray-600 dark:text-gray-400">
-                  Ask travel chat to create a plan, and your detailed itinerary
-                  will appear here.
-                </p>
+                <div className="text-center py-12">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-16 h-16 text-muted-foreground/30 mx-auto mb-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"
+                    />
+                  </svg>
+                  <p className="text-muted-foreground">
+                    Ask travel chat to create a plan, and your detailed
+                    itinerary will appear here.
+                  </p>
+                </div>
               ) : (
                 itinerary.map((day, dayIndex) => (
                   <div key={dayIndex} className="mb-8">
-                    <h3 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-6 pb-2 border-b-2 border-black dark:border-white inline-block">
+                    <h3 className="text-2xl font-semibold text-foreground mb-6 pb-2 border-b-2 border-primary inline-block">
                       Day {day.day}: {day.title}
                     </h3>
-                    <div className="relative pl-6 border-l-2 border-gray-200 dark:border-gray-700">
+                    <div className="relative pl-6 border-l-2 border-border/50">
                       {day.activities.map((activity, activityIndex) => (
                         <div
                           key={activityIndex}
-                          className="relative flex mb-6 cursor-pointer transition-transform duration-200 ease-in-out hover:translate-x-1"
+                          className="relative flex mb-6 cursor-pointer transition-all duration-200 ease-in-out hover:translate-x-1"
                           onClick={() => focusOnLocation(activity.location)}
                         >
-                          <div className="absolute -left-[32px] top-1 w-4 h-4 rounded-full bg-black dark:bg-white border-2 border-white dark:border-black"></div>
-                          <div className="bg-gray-100 dark:bg-gray-800 p-4 rounded-lg flex-1 transition-shadow duration-200 ease-in-out hover:shadow-lg">
+                          <div className="absolute -left-[32px] top-1 w-4 h-4 rounded-full bg-primary border-2 border-background shadow-sm"></div>
+                          <div className="bg-card/60 border border-border/50 backdrop-blur-sm p-4 rounded-lg flex-1 transition-all duration-200 ease-in-out hover:shadow-md hover:border-primary/50">
                             <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
-                              <span className="bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded-full text-xs font-bold text-gray-700 dark:text-gray-300 flex-shrink-0">
+                              <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0">
                                 {activity.time || ""}
                               </span>
-                              <span className="font-bold text-lg text-gray-900 dark:text-gray-100 text-right flex-grow-1">
+                              <span className="font-bold text-lg text-foreground text-right flex-grow-1">
                                 {activity.location}
                               </span>
                             </div>
-                            <div className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+                            <div className="text-muted-foreground text-sm leading-relaxed">
                               {activity.description}
                             </div>
                           </div>
@@ -544,42 +574,50 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
     };
 
     return (
-      <div className="border-t border-gray-200 dark:border-gray-700 h-screen flex flex-row flex-1">
-        <div className="flex flex-col flex-shrink-0 w-[500px] overflow-hidden border-r border-gray-200 dark:border-gray-700">
-          <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-            <h3 className="m-0 font-medium text-lg text-gray-900 dark:text-gray-100">
+      <div className="border-t border-border/50 h-screen flex flex-row flex-1 from-background via-background to-muted/30">
+        <div className="flex flex-col flex-shrink-0 w-[500px] overflow-hidden border-r border-border/50 bg-card/40 backdrop-blur-sm">
+          <div className="flex justify-between items-center p-4 border-b border-border/50 flex-shrink-0 bg-card/60 backdrop-blur-sm sticky top-0 z-10">
+            <h3 className="m-0 font-medium text-lg text-foreground flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-5 h-5 text-primary"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                />
+              </svg>
               Travel Chat
             </h3>
             <div className="flex items-center gap-2">
               {itinerary.length > 0 && (
                 <button
-                  className="bg-black dark:bg-white text-white dark:text-black border-none rounded-2xl px-3 py-1.5 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-gray-800 dark:hover:bg-gray-200"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground border-none rounded-full px-3 py-1.5 cursor-pointer text-sm font-medium transition-colors duration-200"
                   onClick={() => setIsPlanOpen(true)}
                 >
                   View Plan
                 </button>
               )}
-              <button
-                className="bg-red-600 text-white border-none rounded-2xl px-3 py-1.5 cursor-pointer text-sm font-medium transition-colors duration-200 hover:bg-red-700 ml-2"
-                onClick={resetSession}
-              >
-                Reset Session
-              </button>
             </div>
           </div>
           <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="flex-1 overflow-auto flex flex-col gap-5 p-2 pt-6">
+            <div className="flex-1 overflow-auto flex flex-col gap-5 p-4 pt-6 bg-background/50">
               {messages.map((msg, index) => (
                 <div
                   key={index}
-                  className={`flex flex-col gap-2 p-3 rounded-2xl max-w-[85%] break-words ${
+                  className={`flex flex-col gap-2 p-4 rounded-2xl max-w-[85%] break-words shadow-sm ${
                     msg.role === "user"
-                      ? "bg-black dark:bg-white text-white dark:text-black self-end rounded-br-md"
+                      ? "bg-primary text-primary-foreground self-end rounded-br-md"
                       : msg.role === "assistant"
-                        ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 self-start rounded-bl-md"
+                        ? "bg-card border border-border/50 text-foreground self-start rounded-bl-md backdrop-blur-sm"
                         : msg.role === "system-ask"
-                          ? "bg-transparent text-gray-900 dark:text-gray-100 border border-gray-400 dark:border-gray-600 self-end rounded-br-md"
-                          : "bg-red-600 text-white self-start rounded-bl-md"
+                          ? "bg-transparent text-foreground border-2 border-border self-end rounded-br-md"
+                          : "bg-destructive text-destructive-foreground self-start rounded-bl-md"
                   }`}
                   ref={(el) => {
                     if (el) messageElementsRef.current[index] = el;
@@ -587,10 +625,12 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
                 >
                   {msg.thinking && (
                     <details
-                      className={`bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-xl p-3 mt-1.5 ${msg.showThinking ? "" : "hidden"}`}
+                      className={`bg-muted/50 text-foreground rounded-xl p-3 mt-1.5 border border-border/30 ${msg.showThinking ? "" : "hidden"}`}
                       open={msg.showThinking}
                     >
-                      <summary className="cursor-pointer">Thinking...</summary>
+                      <summary className="cursor-pointer font-medium">
+                        Thinking...
+                      </summary>
                       <div dangerouslySetInnerHTML={{ __html: msg.thinking }} />
                     </details>
                   )}
@@ -606,23 +646,32 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
             <div className="flex flex-col">
               <div
                 id="chatStatus"
-                className={`bg-gray-100 dark:bg-gray-800 p-2 flex items-center justify-start content-center flex-row flex-wrap font-bold text-sm ${chatState === ChatState.IDLE ? "hidden" : ""}`}
+                className={`bg-muted/80 border-t border-border/50 p-3 flex items-center justify-start content-center flex-row flex-wrap font-medium text-sm text-foreground ${chatState === ChatState.IDLE ? "hidden" : ""}`}
               >
                 {chatState === ChatState.GENERATING && (
-                  <>{ICON_BUSY} Generating...</>
+                  <>
+                    <span className="text-primary">{ICON_BUSY}</span>{" "}
+                    <span className="ml-2">Generating...</span>
+                  </>
                 )}
                 {chatState === ChatState.THINKING && (
-                  <>{ICON_BUSY} Thinking...</>
+                  <>
+                    <span className="text-primary">{ICON_BUSY}</span>{" "}
+                    <span className="ml-2">Thinking...</span>
+                  </>
                 )}
                 {chatState === ChatState.EXECUTING && (
-                  <>{ICON_BUSY} Executing...</>
+                  <>
+                    <span className="text-primary">{ICON_BUSY}</span>{" "}
+                    <span className="ml-2">Executing...</span>
+                  </>
                 )}
               </div>
-              <div className="flex p-4 border-t border-gray-200 dark:border-gray-700 h-20">
+              <div className="flex p-4 border-t border-border/50 h-20 bg-card/60 backdrop-blur-sm">
                 <input
                   type="text"
                   id="messageInput"
-                  className="flex-grow px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-2xl mr-3 text-sm bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-black dark:focus:ring-white"
+                  className="flex-grow px-4 py-2 border border-border/50 rounded-full mr-3 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-muted-foreground"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
                   onKeyDown={inputKeyDownAction}
@@ -631,9 +680,9 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
                 />
                 <button
                   id="sendButton"
-                  className={`p-2 h-12 bg-black dark:bg-white text-white dark:text-black border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center ${
+                  className={`p-2 h-12 bg-primary text-primary-foreground border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center hover:bg-primary/90 ${
                     chatState !== ChatState.IDLE
-                      ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed"
+                      ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
                       : ""
                   }`}
                   onClick={() => sendMessageAction()}
