@@ -103,6 +103,7 @@ export default function TravelPlanner({
   const [isSharing, setIsSharing] = useState(false);
   const [showShareBox, setShowShareBox] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
+  const [isCloning, setIsCloning] = useState(false);
   const router = useRouter();
   const hasAutoSentPrompt = useRef(false);
 
@@ -191,6 +192,52 @@ export default function TravelPlanner({
     } catch (error) {
       console.error("Error copying to clipboard:", error);
       toast.error("Failed to copy link");
+    }
+  };
+
+  // Clone itinerary function for preview mode
+  const handleClone = async () => {
+    if (!shareData) {
+      toast.error("No itinerary data to clone");
+      return;
+    }
+
+    setIsCloning(true);
+    try {
+      // Create a new itinerary with the shared data
+      const response = await fetch("/api/itinerary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `${shareData.title} (Copy)`,
+          destination: shareData.destination,
+          days: shareData.days,
+          messages: shareData.messages,
+          mapLocation: shareData.mapLocation,
+        }),
+      });
+
+      if (response.status === 401) {
+        // User not authenticated, redirect to login
+        toast.error("Please sign in to clone this itinerary");
+        router.push(`/sign-in?returnUrl=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to clone itinerary");
+      }
+
+      const data = await response.json();
+      toast.success("Itinerary cloned successfully!");
+
+      // Redirect to the new itinerary for editing
+      router.push(`/dashboard/itinerary/${data.itinerary.id}`);
+    } catch (error) {
+      console.error("Error cloning itinerary:", error);
+      toast.error("Failed to clone itinerary");
+    } finally {
+      setIsCloning(false);
     }
   };
 
@@ -513,7 +560,33 @@ export default function TravelPlanner({
                 {previewMode ? "Shared Itinerary" : "Travel Planner"}
               </span>
             </div>
-            {!previewMode && (
+            {previewMode ? (
+              <>
+                <div className="h-4 w-px bg-border/50"></div>
+                <button
+                  onClick={handleClone}
+                  disabled={isCloning}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full transition-colors text-sm font-medium disabled:opacity-50"
+                  title="Clone this itinerary to edit"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                    />
+                  </svg>
+                  <span>{isCloning ? "Cloning..." : "Clone to Edit"}</span>
+                </button>
+              </>
+            ) : (
               <>
                 <div className="h-4 w-px bg-border/50"></div>
                 {currentItineraryId && (
@@ -543,29 +616,29 @@ export default function TravelPlanner({
                     <div className="h-4 w-px bg-border/50"></div>
                   </>
                 )}
-                <button
-                  onClick={() => router.push("/dashboard/itinerary")}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full transition-colors text-sm font-medium"
-                  title="Create New Itinerary"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+                  <button
+                    onClick={() => router.push("/dashboard/itinerary")}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full transition-colors text-sm font-medium"
+                    title="Create New Itinerary"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                  <span>New</span>
-                </button>
-              </>
-            )}
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="w-3.5 h-3.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 4v16m8-8H4"
+                      />
+                    </svg>
+                    <span>New</span>
+                  </button>
+                </>
+              )}
           </div>
         </div>
       </div>
