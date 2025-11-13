@@ -101,6 +101,8 @@ export default function TravelPlanner({
     itineraryId !== "new" ? parseInt(itineraryId) : null,
   );
   const [isSharing, setIsSharing] = useState(false);
+  const [showShareBox, setShowShareBox] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
   const router = useRouter();
   const hasAutoSentPrompt = useRef(false);
 
@@ -153,7 +155,7 @@ export default function TravelPlanner({
       (itineraryId !== "new" ? parseInt(itineraryId) : null);
 
     if (!targetId) {
-      alert("Please save your itinerary first before sharing");
+      toast.error("Please save your itinerary first before sharing");
       return;
     }
 
@@ -170,16 +172,25 @@ export default function TravelPlanner({
       }
 
       const data = await response.json();
-      const shareUrl = `${window.location.origin}${data.shareUrl}`;
-
-      // Copy to clipboard
-      await navigator.clipboard.writeText(shareUrl);
-      alert("Share link copied to clipboard!");
+      const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
+      setShareUrl(fullShareUrl);
+      setShowShareBox(true);
     } catch (error) {
       console.error("Error creating share:", error);
-      alert("Failed to create share link");
+      toast.error("Failed to create share link");
     } finally {
       setIsSharing(false);
+    }
+  };
+
+  // Copy share link to clipboard
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Link copied to clipboard!");
+    } catch (error) {
+      console.error("Error copying to clipboard:", error);
+      toast.error("Failed to copy link");
     }
   };
 
@@ -558,6 +569,100 @@ export default function TravelPlanner({
           </div>
         </div>
       </div>
+
+      {/* Share Link Floating Box */}
+      {showShareBox && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4"
+          onClick={() => setShowShareBox(false)}
+        >
+          <div
+            className="bg-card border border-border rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-5 h-5 text-primary"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                  />
+                </svg>
+                Share Itinerary
+              </h3>
+              <button
+                onClick={() => setShowShareBox(false)}
+                className="p-1 hover:bg-muted rounded-full transition-colors"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-5 h-5 text-muted-foreground"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <p className="text-sm text-muted-foreground mb-4">
+              Anyone with this link can view your itinerary
+            </p>
+
+            <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg border border-border mb-4">
+              <input
+                type="text"
+                value={shareUrl}
+                readOnly
+                className="flex-1 bg-transparent text-sm text-foreground outline-none"
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={handleCopyLink}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                  />
+                </svg>
+                Copy Link
+              </button>
+              <button
+                onClick={() => setShowShareBox(false)}
+                className="px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors font-medium"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
