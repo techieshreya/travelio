@@ -55,6 +55,7 @@ const ICON_DOWNLOAD = (
 
 interface PlaygroundProps {
   sendMessageHandler?: (msg: string, role: string) => Promise<void>;
+  readOnly?: boolean;
 }
 
 export interface PlaygroundRef {
@@ -78,7 +79,7 @@ export interface PlaygroundRef {
  * Playground component for travel planning.
  */
 const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
-  ({ sendMessageHandler }, ref) => {
+  ({ sendMessageHandler, readOnly = false }, ref) => {
     const [chatState, setChatStateInternal] = useState<ChatState>(
       ChatState.IDLE,
     );
@@ -667,37 +668,39 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
                   </>
                 )}
               </div>
-              <div className="flex p-4 border-t border-border/50 h-20 bg-card/60 backdrop-blur-sm">
-                <input
-                  type="text"
-                  id="messageInput"
-                  className="flex-grow px-4 py-2 border border-border/50 rounded-full mr-3 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-muted-foreground"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={inputKeyDownAction}
-                  placeholder="Type your message..."
-                  autoComplete="off"
-                />
-                <button
-                  id="sendButton"
-                  className={`p-2 h-12 bg-primary text-primary-foreground border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center hover:bg-primary/90 ${
-                    chatState !== ChatState.IDLE
-                      ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
-                      : ""
-                  }`}
-                  onClick={() => sendMessageAction()}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    height="30px"
-                    viewBox="0 -960 960 960"
-                    width="30px"
-                    fill="currentColor"
+              {!readOnly && (
+                <div className="flex p-4 border-t border-border/50 h-20 bg-card/60 backdrop-blur-sm">
+                  <input
+                    type="text"
+                    id="messageInput"
+                    className="flex-grow px-4 py-2 border border-border/50 rounded-full mr-3 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-muted-foreground"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={inputKeyDownAction}
+                    placeholder="Type your message..."
+                    autoComplete="off"
+                  />
+                  <button
+                    id="sendButton"
+                    className={`p-2 h-12 bg-primary text-primary-foreground border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center hover:bg-primary/90 ${
+                      chatState !== ChatState.IDLE
+                        ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
+                        : ""
+                    }`}
+                    onClick={() => sendMessageAction()}
                   >
-                    <path d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
-                  </svg>
-                </button>
-              </div>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      height="30px"
+                      viewBox="0 -960 960 960"
+                      width="30px"
+                      fill="currentColor"
+                    >
+                      <path d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
+                    </svg>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

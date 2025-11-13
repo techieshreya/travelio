@@ -83,3 +83,19 @@ export const itinerary = pgTable("itinerary", {
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+export const share = pgTable("share", {
+  id: text("id").primaryKey(), // UUID for share link
+  itineraryId: serial("itinerary_id")
+    .notNull()
+    .references(() => itinerary.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  destination: text("destination"),
+  days: jsonb("days").notNull(), // Copy of itinerary days
+  messages: jsonb("messages"), // Copy of chat messages
+  mapLocation: text("map_location"), // Copy of map query params
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

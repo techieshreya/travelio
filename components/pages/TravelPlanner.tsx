@@ -77,11 +77,21 @@ function createAiChat(mcpClient: Client) {
 interface TravelPlannerProps {
   itineraryId?: string;
   initialPrompt?: string;
+  previewMode?: boolean;
+  shareData?: {
+    title: string;
+    destination: string | null;
+    days: any;
+    messages: any;
+    mapLocation: string | null;
+  };
 }
 
 export default function TravelPlanner({
   itineraryId = "new",
   initialPrompt,
+  previewMode = false,
+  shareData,
 }: TravelPlannerProps) {
   const playgroundRef = useRef<PlaygroundRef>(null);
   const mapQueryHandlerRef = useRef<((params: MapParams) => void) | null>(null);
@@ -89,6 +99,7 @@ export default function TravelPlanner({
   const [currentItineraryId, setCurrentItineraryId] = useState<number | null>(
     itineraryId !== "new" ? parseInt(itineraryId) : null,
   );
+  const [isSharing, setIsSharing] = useState(false);
   const router = useRouter();
   const hasAutoSentPrompt = useRef(false);
 
@@ -134,11 +145,66 @@ export default function TravelPlanner({
     }
   };
 
+  // Share function
+  const handleShare = async () => {
+    const targetId =
+      currentItineraryId ||
+      (itineraryId !== "new" ? parseInt(itineraryId) : null);
+
+    if (!targetId) {
+      alert("Please save your itinerary first before sharing");
+      return;
+    }
+
+    setIsSharing(true);
+    try {
+      const response = await fetch("/api/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itineraryId: targetId }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create share link");
+      }
+
+      const data = await response.json();
+      const shareUrl = `${window.location.origin}${data.shareUrl}`;
+
+      // Copy to clipboard
+      await navigator.clipboard.writeText(shareUrl);
+      alert("Share link copied to clipboard!");
+    } catch (error) {
+      console.error("Error creating share:", error);
+      alert("Failed to create share link");
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   useEffect(() => {
     const initializeTravelPlanner = async () => {
       if (!playgroundRef.current) return;
 
       const playground = playgroundRef.current;
+
+      // If in preview mode, just load the share data and return
+      if (previewMode && shareData) {
+        playground.renderMapQuery({
+          itinerary: shareData.days,
+          location: shareData.mapLocation || undefined,
+        });
+
+        // Restore chat messages in read-only mode
+        if (
+          shareData.messages &&
+          Array.isArray(shareData.messages) &&
+          shareData.messages.length > 0
+        ) {
+          playground.setMessages(shareData.messages);
+        }
+        return;
+      }
 
       // Store the handler in a ref so it's always accessible
       mapQueryHandlerRef.current = (params: MapParams) => {
@@ -346,7 +412,7 @@ export default function TravelPlanner({
     };
 
     initializeTravelPlanner();
-  }, [initialPrompt, itineraryId]);
+  }, [initialPrompt, itineraryId, previewMode, shareData]);
 
   if (isLoading) {
     return (
@@ -363,34 +429,38 @@ export default function TravelPlanner({
     <div className="min-h-screen from-background via-background to-muted/30 flex flex-col relative">
       {/* Main Content */}
       <div className="flex-1 flex">
-        <Playground ref={playgroundRef} />
+        <Playground ref={playgroundRef} readOnly={previewMode} />
       </div>
 
       {/* Floating Header over Map */}
       <div className="absolute top-4 right-4 z-50 pointer-events-none">
         <div className="bg-card/90 backdrop-blur-md border border-border/50 rounded-full shadow-lg pointer-events-auto">
           <div className="flex items-center gap-2 px-4 py-2">
-            <button
-              onClick={() => router.push("/dashboard")}
-              className="p-1.5 hover:bg-muted/50 rounded-full transition-colors"
-              title="Back to Dashboard"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-4 h-4 text-foreground"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                />
-              </svg>
-            </button>
-            <div className="h-4 w-px bg-border/50"></div>
+            {!previewMode && (
+              <>
+                <button
+                  onClick={() => router.push("/dashboard")}
+                  className="p-1.5 hover:bg-muted/50 rounded-full transition-colors"
+                  title="Back to Dashboard"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-4 h-4 text-foreground"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M10 19l-7-7m0 0l7-7m-7 7h18"
+                    />
+                  </svg>
+                </button>
+                <div className="h-4 w-px bg-border/50"></div>
+              </>
+            )}
             <div className="flex items-center gap-2">
               <div className="p-1.5 bg-primary/10 rounded-full">
                 <svg
@@ -409,31 +479,62 @@ export default function TravelPlanner({
                 </svg>
               </div>
               <span className="text-sm font-semibold text-foreground">
-                Travel Planner
+                {previewMode ? "Shared Itinerary" : "Travel Planner"}
               </span>
             </div>
-            <div className="h-4 w-px bg-border/50"></div>
-            <button
-              onClick={() => router.push("/dashboard/itinerary")}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full transition-colors text-sm font-medium"
-              title="Create New Itinerary"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="w-3.5 h-3.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              <span>New</span>
-            </button>
+            {!previewMode && (
+              <>
+                <div className="h-4 w-px bg-border/50"></div>
+                {currentItineraryId && (
+                  <>
+                    <button
+                      onClick={handleShare}
+                      disabled={isSharing}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-full transition-colors text-sm font-medium disabled:opacity-50"
+                      title="Share Itinerary"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="w-3.5 h-3.5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
+                        />
+                      </svg>
+                      <span>{isSharing ? "Sharing..." : "Share"}</span>
+                    </button>
+                    <div className="h-4 w-px bg-border/50"></div>
+                  </>
+                )}
+                <button
+                  onClick={() => router.push("/dashboard/itinerary")}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full transition-colors text-sm font-medium"
+                  title="Create New Itinerary"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 4v16m8-8H4"
+                    />
+                  </svg>
+                  <span>New</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
