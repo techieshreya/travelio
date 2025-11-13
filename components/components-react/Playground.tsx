@@ -199,12 +199,16 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
       }
 
       if (params.location) {
-        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${params.location}`;
+        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(params.location)}`;
       } else if (params.origin && params.destination) {
-        src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${params.origin}&destination=${params.destination}`;
+        src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${encodeURIComponent(params.origin)}&destination=${encodeURIComponent(params.destination)}`;
       } else if (params.search) {
-        src = `https://www.google.com/maps/embed/v1/search?key=${MAPS_API_KEY}&q=${params.search}`;
-        console.log("Setting map src for search:", src);
+        // Handle pipe-separated locations from MCP tool
+        // Google Maps Embed API doesn't support multiple markers with pipes
+        // Use the first location as a representative view
+        const firstLocation = params.search.split('|')[0].trim();
+        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(firstLocation)}`;
+        console.log("Setting map src for first location:", firstLocation);
       }
 
       if (src) {

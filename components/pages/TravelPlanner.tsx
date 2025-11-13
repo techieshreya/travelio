@@ -249,13 +249,17 @@ export default function TravelPlanner({
 
       // If in preview mode, just load the share data and return
       if (previewMode && shareData) {
-        // Extract all locations from the itinerary days to show them all on map
+        // Extract all locations from the itinerary days
         const locations = shareData.days.flatMap((day: any) =>
           day.activities.map((activity: any) => activity.location)
         );
 
+        // For Google Maps Embed API, use the destination or first location
+        // The Embed API doesn't support multiple markers with pipe-separated values
+        const mapQuery = shareData.destination || locations[0] || "World";
+
         playground.renderMapQuery({
-          search: locations.join('|'), // Show all locations at once
+          location: mapQuery, // Use single location/destination for map
           itinerary: shareData.days,
         });
 
@@ -448,13 +452,17 @@ export default function TravelPlanner({
 
               // Set the itinerary in the playground
               if (itinerary.days && itinerary.days.length > 0) {
-                // Extract all locations from the itinerary days to show them all on map
+                // Extract all locations from the itinerary days
                 const locations = itinerary.days.flatMap((day: any) =>
                   day.activities.map((activity: any) => activity.location)
                 );
 
+                // For Google Maps Embed API, use the destination or first location
+                // The Embed API doesn't support multiple markers with pipe-separated values
+                const mapQuery = itinerary.destination || locations[0] || "World";
+
                 playground.renderMapQuery({
-                  search: locations.join('|'), // Show all locations at once
+                  location: mapQuery, // Use single location/destination for map
                   itinerary: itinerary.days,
                 });
               }
