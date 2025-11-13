@@ -6,6 +6,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { type Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { GoogleGenAI, mcpToTool } from "@google/genai";
+import { toast } from "sonner";
 import Playground, {
   type PlaygroundRef,
 } from "@/components/components-react/Playground";
@@ -322,21 +323,40 @@ export default function TravelPlanner({
           const e = error as Error & { message: string };
           console.error("GenAI SDK Error:", e.message);
           let message = e.message;
+          let isOverloadError = false;
+
           const splitPos = e.message.indexOf("{");
           if (splitPos > -1) {
             const msgJson = e.message.substring(splitPos);
             try {
               const sdkError = JSON.parse(msgJson);
               if (sdkError.error) {
-                message = sdkError.error.message;
-                message = await marked.parse(message);
+                // Check if it's a 503 overload error
+                if (sdkError.error.code === 503 ||
+                    sdkError.error.status === "UNAVAILABLE" ||
+                    sdkError.error.message.includes("overloaded")) {
+                  isOverloadError = true;
+                  toast.error("Free tier is overloaded", {
+                    description: "The AI model is currently overloaded. Please try again in a few moments.",
+                    duration: 5000,
+                  });
+                  // Remove the assistant message that was added
+                  playground.updateMessageContent(messageIndex, "");
+                } else {
+                  message = sdkError.error.message;
+                  message = await marked.parse(message);
+                }
               }
             } catch (parseError) {
               console.error("Unable to parse the error message:", parseError);
             }
           }
-          const errorIndex = playground.addMessage("error", "");
-          playground.updateMessageContent(errorIndex, message);
+
+          // Only show error message in chat if it's not an overload error
+          if (!isOverloadError) {
+            const errorIndex = playground.addMessage("error", "");
+            playground.updateMessageContent(errorIndex, message);
+          }
         }
 
         // Hide thinking section when done
