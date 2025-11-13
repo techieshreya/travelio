@@ -204,11 +204,25 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${encodeURIComponent(params.origin)}&destination=${encodeURIComponent(params.destination)}`;
       } else if (params.search) {
         // Handle pipe-separated locations from MCP tool
-        // Google Maps Embed API doesn't support multiple markers with pipes
-        // Use the first location as a representative view
-        const firstLocation = params.search.split('|')[0].trim();
-        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(firstLocation)}`;
-        console.log("Setting map src for first location:", firstLocation);
+        // Extract all locations from pipe-separated string
+        const locations = params.search.split('|').map(loc => loc.trim()).filter(Boolean);
+
+        if (locations.length > 0) {
+          // Try to determine the general area/city from the locations
+          // Use the last location as it often contains the city/area name
+          // (e.g., "DUMBO, Brooklyn" or "Greenwich Village")
+          let mapQuery = locations[locations.length - 1];
+
+          // If the last location contains a comma, extract the area after it
+          // (e.g., "DUMBO, Brooklyn" -> "Brooklyn")
+          const parts = mapQuery.split(',');
+          if (parts.length > 1) {
+            mapQuery = parts[parts.length - 1].trim();
+          }
+
+          src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(mapQuery)}`;
+          console.log(`Setting map to show area: ${mapQuery} (from ${locations.length} locations)`);
+        }
       }
 
       if (src) {

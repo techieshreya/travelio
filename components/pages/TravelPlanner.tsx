@@ -254,12 +254,10 @@ export default function TravelPlanner({
           day.activities.map((activity: any) => activity.location)
         );
 
-        // For Google Maps Embed API, use the destination or first location
-        // The Embed API doesn't support multiple markers with pipe-separated values
-        const mapQuery = shareData.destination || locations[0] || "World";
-
+        // Pass all locations via search parameter (like the MCP tool does)
+        // This will be handled by Playground to show the destination area
         playground.renderMapQuery({
-          location: mapQuery, // Use single location/destination for map
+          search: locations.join('|'), // Pass all locations
           itinerary: shareData.days,
         });
 
@@ -457,12 +455,10 @@ export default function TravelPlanner({
                   day.activities.map((activity: any) => activity.location)
                 );
 
-                // For Google Maps Embed API, use the destination or first location
-                // The Embed API doesn't support multiple markers with pipe-separated values
-                const mapQuery = itinerary.destination || locations[0] || "World";
-
+                // Pass all locations via search parameter (like the MCP tool does)
+                // This will be handled by Playground to show the destination area
                 playground.renderMapQuery({
-                  location: mapQuery, // Use single location/destination for map
+                  search: locations.join('|'), // Pass all locations
                   itinerary: itinerary.days,
                 });
               }
