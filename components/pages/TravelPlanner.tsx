@@ -249,9 +249,14 @@ export default function TravelPlanner({
 
       // If in preview mode, just load the share data and return
       if (previewMode && shareData) {
+        // Extract all locations from the itinerary days to show them all on map
+        const locations = shareData.days.flatMap((day: any) =>
+          day.activities.map((activity: any) => activity.location)
+        );
+
         playground.renderMapQuery({
+          search: locations.join('|'), // Show all locations at once
           itinerary: shareData.days,
-          location: shareData.mapLocation || undefined,
         });
 
         // Restore chat messages in read-only mode
@@ -443,9 +448,14 @@ export default function TravelPlanner({
 
               // Set the itinerary in the playground
               if (itinerary.days && itinerary.days.length > 0) {
+                // Extract all locations from the itinerary days to show them all on map
+                const locations = itinerary.days.flatMap((day: any) =>
+                  day.activities.map((activity: any) => activity.location)
+                );
+
                 playground.renderMapQuery({
+                  search: locations.join('|'), // Show all locations at once
                   itinerary: itinerary.days,
-                  location: itinerary.mapLocation || undefined,
                 });
               }
 
