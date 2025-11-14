@@ -51,13 +51,19 @@ export function TravelDashboard() {
             const days = item.days as any[];
             const firstDay = days[0];
             const lastDay = days[days.length - 1];
+            const numberOfDays = days.length;
+
+            // Calculate start and end dates based on number of days
+            const startDate = new Date(item.createdAt);
+            const endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + numberOfDays - 1);
 
             return {
               id: item.id.toString(),
               title: item.title,
               destination: item.destination || "Unknown",
-              startDate: item.createdAt, // Using creation date as start
-              endDate: item.updatedAt, // Using update date as end
+              startDate: startDate.toISOString(),
+              endDate: endDate.toISOString(),
               activities:
                 firstDay?.activities?.map((a: any) => a.location) || [],
               budget: undefined,
