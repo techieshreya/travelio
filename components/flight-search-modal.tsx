@@ -67,12 +67,16 @@ export function FlightSearchModal({
             latitude: data.location.latitude,
             longitude: data.location.longitude,
           })
-          // Get nearest airport code (simplified - in production use a proper airport lookup API)
+          // Get nearest airport code using Amadeus API
           const airportCode = await getNearestAirport(
             parseFloat(data.location.latitude),
             parseFloat(data.location.longitude)
           )
-          setOriginAirport(airportCode)
+          if (airportCode) {
+            setOriginAirport(airportCode)
+          } else {
+            toast.error("Could not find nearby airport for your location")
+          }
         } else {
           toast.error("Please set your location first to search for flights")
         }
@@ -82,12 +86,24 @@ export function FlightSearchModal({
     }
   }
 
-  const getNearestAirport = async (lat: number, lng: number): Promise<string> => {
-    // This is a simplified implementation
-    // In production, use a proper airport lookup API or database
-    // For now, we'll use some common airports based on approximate coordinates
-    // This is just a placeholder - you should implement proper airport lookup
-    return "JFK" // Default to JFK for demo
+  const getNearestAirport = async (lat: number, lng: number): Promise<string | null> => {
+    try {
+      const response = await fetch(
+        `/api/airports?latitude=${lat}&longitude=${lng}`
+      )
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.airports && data.airports.length > 0) {
+          console.log("Found nearest airport:", data.airports[0])
+          return data.airports[0].iataCode
+        }
+      }
+      return null
+    } catch (error) {
+      console.error("Error fetching nearest airport:", error)
+      return null
+    }
   }
 
   const searchFlights = async () => {
@@ -98,8 +114,20 @@ export function FlightSearchModal({
 
     setLoading(true)
     try {
-      // Extract airport code from destination (simplified)
-      const destAirportCode = extractAirportCode(destination)
+      // Get airport code from destination using Amadeus API
+      const destAirportCode = await getAirportByKeyword(destination)
+
+      if (!destAirportCode) {
+        toast.error(`Could not find airport for destination: ${destination}`)
+        setLoading(false)
+        return
+      }
+
+      console.log("Flight search:", {
+        origin: originAirport,
+        destination: destAirportCode,
+        date: departureDate
+      })
 
       // Format departure date to YYYY-MM-DD
       const formattedDate = departureDate
@@ -136,31 +164,24 @@ export function FlightSearchModal({
     }
   }
 
-  const extractAirportCode = (location: string): string => {
-    // Simplified airport code extraction
-    // In production, use a proper location-to-airport mapping
-    const commonAirports: { [key: string]: string } = {
-      "new york": "JFK",
-      "los angeles": "LAX",
-      "chicago": "ORD",
-      "miami": "MIA",
-      "san francisco": "SFO",
-      "london": "LHR",
-      "paris": "CDG",
-      "tokyo": "NRT",
-      "dubai": "DXB",
-      "singapore": "SIN",
-    }
+  const getAirportByKeyword = async (keyword: string): Promise<string | null> => {
+    try {
+      const response = await fetch(
+        `/api/airports?keyword=${encodeURIComponent(keyword)}`
+      )
 
-    const normalizedLocation = location.toLowerCase()
-    for (const [city, code] of Object.entries(commonAirports)) {
-      if (normalizedLocation.includes(city)) {
-        return code
+      if (response.ok) {
+        const data = await response.json()
+        if (data.airports && data.airports.length > 0) {
+          console.log("Found destination airport:", data.airports[0])
+          return data.airports[0].iataCode
+        }
       }
+      return null
+    } catch (error) {
+      console.error("Error fetching airport by keyword:", error)
+      return null
     }
-
-    // Default fallback
-    return "LAX"
   }
 
   const formatDuration = (duration: string) => {
