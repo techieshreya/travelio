@@ -137,7 +137,12 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
         )}
 
         {!loading && !error && Object.values(routes).some(r => r !== null) && (
-          <Tabs defaultValue="TRANSIT" className="w-full">
+          <Tabs
+            defaultValue={
+              transportModes.find(m => routes[m.key] !== null)?.key || "DRIVING"
+            }
+            className="w-full"
+          >
             <TabsList className="grid w-full grid-cols-4">
               {transportModes.map((mode) => {
                 const Icon = mode.icon
@@ -146,11 +151,10 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
                   <TabsTrigger
                     key={mode.key}
                     value={mode.key}
-                    disabled={!hasRoute}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                   >
                     <Icon className="h-4 w-4" />
-                    {mode.label}
+                    <span className="hidden sm:inline">{mode.label}</span>
                   </TabsTrigger>
                 )
               })}
@@ -158,56 +162,77 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
 
             {transportModes.map((mode) => {
               const route = routes[mode.key]
-              if (!route) return null
+              const Icon = mode.icon
 
               return (
                 <TabsContent key={mode.key} value={mode.key} className="mt-4">
-                  <Card>
-                    <CardContent className="pt-6">
-                      <div className="flex items-center gap-6 mb-6 pb-4 border-b">
-                        <div className="flex items-center gap-2">
-                          <Clock className="h-5 w-5 text-primary" />
-                          <div>
-                            <div className="text-2xl font-bold">{route.duration}</div>
-                            <div className="text-sm text-muted-foreground">Duration</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Navigation className="h-5 w-5 text-primary" />
-                          <div>
-                            <div className="text-2xl font-bold">{route.distance}</div>
-                            <div className="text-sm text-muted-foreground">Distance</div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {route.summary && (
-                        <div className="mb-4 text-sm text-muted-foreground">
-                          Route: {route.summary}
-                        </div>
-                      )}
-
-                      <div className="space-y-3">
-                        <h4 className="font-semibold text-sm">Directions:</h4>
-                        {route.steps.map((step, index) => (
-                          <div key={index} className="flex gap-3 items-start">
-                            <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium">
-                              {index + 1}
+                  {route ? (
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-6 mb-6 pb-4 border-b">
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-5 w-5 text-primary" />
+                            <div>
+                              <div className="text-2xl font-bold">{route.duration}</div>
+                              <div className="text-sm text-muted-foreground">Duration</div>
                             </div>
-                            <div className="flex-1">
-                              <div
-                                className="text-sm"
-                                dangerouslySetInnerHTML={{ __html: step.instruction }}
-                              />
-                              <div className="text-xs text-muted-foreground mt-1">
-                                {step.distance} • {step.duration}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Navigation className="h-5 w-5 text-primary" />
+                            <div>
+                              <div className="text-2xl font-bold">{route.distance}</div>
+                              <div className="text-sm text-muted-foreground">Distance</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {route.summary && (
+                          <div className="mb-4 text-sm text-muted-foreground">
+                            Route: {route.summary}
+                          </div>
+                        )}
+
+                        <div className="space-y-3">
+                          <h4 className="font-semibold text-sm">Directions:</h4>
+                          {route.steps.map((step, index) => (
+                            <div key={index} className="flex gap-3 items-start">
+                              <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-medium">
+                                {index + 1}
+                              </div>
+                              <div className="flex-1">
+                                <div
+                                  className="text-sm"
+                                  dangerouslySetInnerHTML={{ __html: step.instruction }}
+                                />
+                                <div className="text-xs text-muted-foreground mt-1">
+                                  {step.distance} • {step.duration}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="flex flex-col items-center justify-center py-12 text-center">
+                          <Icon className="h-12 w-12 text-muted-foreground/50 mb-4" />
+                          <h3 className="font-semibold text-lg mb-2">
+                            No {mode.label} Route Available
+                          </h3>
+                          <p className="text-sm text-muted-foreground max-w-md">
+                            {mode.key === "TRANSIT"
+                              ? "Public transit information is not available for this route. This may be because the locations are not serviced by public transportation."
+                              : mode.key === "BICYCLING"
+                              ? "Bicycling directions are not available for this route. This may be due to distance or lack of bike-friendly paths."
+                              : `${mode.label} directions could not be found for this route.`
+                            }
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                 </TabsContent>
               )
             })}
