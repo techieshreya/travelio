@@ -113,6 +113,8 @@ export function FlightSearchModal({
     }
 
     setLoading(true)
+    setFlights([]) // Clear previous results
+
     try {
       // Get airport code from destination using Amadeus API
       const destAirportCode = await getAirportByKeyword(destination)
@@ -123,16 +125,36 @@ export function FlightSearchModal({
         return
       }
 
+      // Format and validate departure date
+      let searchDate: Date
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+
+      if (departureDate) {
+        searchDate = new Date(departureDate)
+        searchDate.setHours(0, 0, 0, 0)
+
+        // If date is in the past, use tomorrow
+        if (searchDate < today) {
+          const tomorrow = new Date(today)
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          searchDate = tomorrow
+          toast.info("Original date is in the past. Searching for flights from tomorrow.")
+        }
+      } else {
+        // Default to tomorrow
+        const tomorrow = new Date(today)
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        searchDate = tomorrow
+      }
+
+      const formattedDate = searchDate.toISOString().split("T")[0]
+
       console.log("Flight search:", {
         origin: originAirport,
         destination: destAirportCode,
-        date: departureDate
+        date: formattedDate
       })
-
-      // Format departure date to YYYY-MM-DD
-      const formattedDate = departureDate
-        ? new Date(departureDate).toISOString().split("T")[0]
-        : new Date().toISOString().split("T")[0]
 
       const response = await fetch("/api/flights", {
         method: "POST",
@@ -154,6 +176,7 @@ export function FlightSearchModal({
         }
       } else {
         const errorData = await response.json()
+        console.error("Flight API error:", errorData)
         toast.error(errorData.error || "Failed to search flights")
       }
     } catch (error) {
@@ -274,17 +297,22 @@ export function FlightSearchModal({
             Available Flights to {destination}
           </DialogTitle>
           <DialogDescription>
-            {userLocation
-              ? `Searching flights from your location (${originAirport})`
+            {loading
+              ? "Finding the best flight options for you..."
+              : userLocation && originAirport
+              ? `Flights from ${originAirport}`
               : "Set your location to search for flights"}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 mt-4">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <span className="ml-2 text-muted-foreground">Searching for flights...</span>
+            <div className="flex flex-col items-center justify-center py-12 gap-3">
+              <Loader2 className="w-10 h-10 animate-spin text-primary" />
+              <div className="text-center">
+                <p className="text-sm font-medium text-foreground">Searching for flights...</p>
+                <p className="text-xs text-muted-foreground mt-1">This may take a few moments</p>
+              </div>
             </div>
           ) : flights.length > 0 ? (
             flights.map((flight) => (
