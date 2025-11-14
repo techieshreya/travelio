@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ItineraryForm } from "./itinerary-form";
 import { ItineraryCard } from "./itinerary-card";
+import { LocationPicker } from "./location-picker";
 import { MapPin, Plus, Leaf, Filter, LayoutGrid, List } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { authClient } from "@/lib/auth-client";
@@ -180,6 +181,11 @@ export function TravelDashboard() {
                 Plan, organize, and save your nature adventures
               </p>
             </div>
+          </div>
+
+          {/* Location Picker */}
+          <div className="mb-4">
+            <LocationPicker />
           </div>
 
           {/* Search Bar */}

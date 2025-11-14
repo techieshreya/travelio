@@ -1,0 +1,269 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Plane, Loader2, Clock, MapPin, DollarSign } from "lucide-react"
+import { toast } from "sonner"
+
+interface Flight {
+  id: string
+  price: {
+    total: string
+    currency: string
+  }
+  duration: string
+  departure: {
+    airport: string
+    time: string
+  }
+  arrival: {
+    airport: string
+    time: string
+  }
+  airline: string
+  stops: number
+}
+
+interface FlightSearchModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  destination: string
+  departureDate?: string
+}
+
+export function FlightSearchModal({
+  open,
+  onOpenChange,
+  destination,
+  departureDate,
+}: FlightSearchModalProps) {
+  const [flights, setFlights] = useState<Flight[]>([])
+  const [loading, setLoading] = useState(false)
+  const [userLocation, setUserLocation] = useState<{ latitude: string; longitude: string } | null>(
+    null
+  )
+  const [originAirport, setOriginAirport] = useState<string>("")
+
+  useEffect(() => {
+    if (open) {
+      fetchUserLocation()
+    }
+  }, [open])
+
+  const fetchUserLocation = async () => {
+    try {
+      const response = await fetch("/api/user/location")
+      if (response.ok) {
+        const data = await response.json()
+        if (data.location?.latitude && data.location?.longitude) {
+          setUserLocation({
+            latitude: data.location.latitude,
+            longitude: data.location.longitude,
+          })
+          // Get nearest airport code (simplified - in production use a proper airport lookup API)
+          const airportCode = await getNearestAirport(
+            parseFloat(data.location.latitude),
+            parseFloat(data.location.longitude)
+          )
+          setOriginAirport(airportCode)
+        } else {
+          toast.error("Please set your location first to search for flights")
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching user location:", error)
+    }
+  }
+
+  const getNearestAirport = async (lat: number, lng: number): Promise<string> => {
+    // This is a simplified implementation
+    // In production, use a proper airport lookup API or database
+    // For now, we'll use some common airports based on approximate coordinates
+    // This is just a placeholder - you should implement proper airport lookup
+    return "JFK" // Default to JFK for demo
+  }
+
+  const searchFlights = async () => {
+    if (!originAirport || !destination) {
+      toast.error("Missing flight search parameters")
+      return
+    }
+
+    setLoading(true)
+    try {
+      // Extract airport code from destination (simplified)
+      const destAirportCode = extractAirportCode(destination)
+
+      const response = await fetch("/api/flights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          originLocationCode: originAirport,
+          destinationLocationCode: destAirportCode,
+          departureDate: departureDate || new Date().toISOString().split("T")[0],
+          adults: 1,
+        }),
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setFlights(data.flights || [])
+
+        if (data.flights.length === 0) {
+          toast.info("No flights found for this route")
+        }
+      } else {
+        const errorData = await response.json()
+        toast.error(errorData.error || "Failed to search flights")
+      }
+    } catch (error) {
+      console.error("Error searching flights:", error)
+      toast.error("Failed to search for flights")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const extractAirportCode = (location: string): string => {
+    // Simplified airport code extraction
+    // In production, use a proper location-to-airport mapping
+    const commonAirports: { [key: string]: string } = {
+      "new york": "JFK",
+      "los angeles": "LAX",
+      "chicago": "ORD",
+      "miami": "MIA",
+      "san francisco": "SFO",
+      "london": "LHR",
+      "paris": "CDG",
+      "tokyo": "NRT",
+      "dubai": "DXB",
+      "singapore": "SIN",
+    }
+
+    const normalizedLocation = location.toLowerCase()
+    for (const [city, code] of Object.entries(commonAirports)) {
+      if (normalizedLocation.includes(city)) {
+        return code
+      }
+    }
+
+    // Default fallback
+    return "LAX"
+  }
+
+  const formatDuration = (duration: string) => {
+    // Parse ISO 8601 duration format (e.g., "PT2H30M")
+    const match = duration.match(/PT(\d+H)?(\d+M)?/)
+    if (!match) return duration
+
+    const hours = match[1] ? match[1].replace("H", "h ") : ""
+    const minutes = match[2] ? match[2].replace("M", "m") : ""
+    return `${hours}${minutes}`.trim()
+  }
+
+  const formatDateTime = (dateTimeString: string) => {
+    const date = new Date(dateTimeString)
+    return date.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+  }
+
+  useEffect(() => {
+    if (open && originAirport) {
+      searchFlights()
+    }
+  }, [open, originAirport])
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Plane className="w-5 h-5" />
+            Available Flights to {destination}
+          </DialogTitle>
+          <DialogDescription>
+            {userLocation
+              ? `Searching flights from your location (${originAirport})`
+              : "Set your location to search for flights"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 mt-4">
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <span className="ml-2 text-muted-foreground">Searching for flights...</span>
+            </div>
+          ) : flights.length > 0 ? (
+            flights.map((flight) => (
+              <div
+                key={flight.id}
+                className="border border-border rounded-lg p-4 hover:shadow-md transition-shadow"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Plane className="w-5 h-5 text-primary" />
+                    <span className="font-semibold">{flight.airline}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {flight.stops === 0 ? "Direct" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <DollarSign className="w-4 h-4 text-primary" />
+                    <span className="text-lg font-bold">
+                      {flight.price.total} {flight.price.currency}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 items-center">
+                  <div>
+                    <div className="text-sm text-muted-foreground">Departure</div>
+                    <div className="font-semibold">{flight.departure.airport}</div>
+                    <div className="text-sm">{formatDateTime(flight.departure.time)}</div>
+                  </div>
+
+                  <div className="flex flex-col items-center">
+                    <Clock className="w-4 h-4 text-muted-foreground mb-1" />
+                    <div className="text-sm text-muted-foreground">{formatDuration(flight.duration)}</div>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="text-sm text-muted-foreground">Arrival</div>
+                    <div className="font-semibold">{flight.arrival.airport}</div>
+                    <div className="text-sm">{formatDateTime(flight.arrival.time)}</div>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">
+              {userLocation
+                ? "No flights found. Try adjusting your search parameters."
+                : "Please set your location to search for flights"}
+            </div>
+          )}
+        </div>
+
+        {!userLocation && (
+          <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+            <p className="text-sm text-muted-foreground">
+              To search for flights, please set your current location from the dashboard.
+            </p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}

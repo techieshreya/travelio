@@ -1,9 +1,11 @@
 "use client"
 
+import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { MapPin, Calendar, Trash2, ChevronRight, Bookmark, DollarSign } from "lucide-react"
+import { MapPin, Calendar, Trash2, ChevronRight, Bookmark, DollarSign, Plane } from "lucide-react"
+import { FlightSearchModal } from "@/components/flight-search-modal"
 
 interface Itinerary {
   id: string
@@ -26,6 +28,7 @@ interface ItineraryCardProps {
 
 export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = false }: ItineraryCardProps) {
   const router = useRouter()
+  const [showFlightModal, setShowFlightModal] = useState(false)
   const startDate = new Date(itinerary.startDate)
   const endDate = new Date(itinerary.endDate)
   const daysCount = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1
@@ -170,6 +173,15 @@ export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = 
             <ChevronRight className="w-4 h-4" />
           </Button>
           <Button
+            onClick={() => setShowFlightModal(true)}
+            variant="ghost"
+            size="sm"
+            className="gap-1 text-accent hover:text-accent hover:bg-accent/10 border border-accent/20"
+            title="Find Flights"
+          >
+            <Plane className="w-4 h-4" />
+          </Button>
+          <Button
             onClick={() => onToggleSave(itinerary.id)}
             variant="ghost"
             size="sm"
@@ -186,6 +198,14 @@ export function ItineraryCard({ itinerary, onDelete, onToggleSave, isListView = 
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>
+
+        {/* Flight Search Modal */}
+        <FlightSearchModal
+          open={showFlightModal}
+          onOpenChange={setShowFlightModal}
+          destination={itinerary.destination}
+          departureDate={itinerary.startDate}
+        />
       </CardContent>
     </Card>
   )
