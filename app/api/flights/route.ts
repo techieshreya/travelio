@@ -95,6 +95,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Format departure date to YYYY-MM-DD (Amadeus requires this format)
+    const formattedDate = new Date(departureDate).toISOString().split('T')[0];
+
     // Get Amadeus access token
     const accessToken = await getAmadeusAccessToken();
 
@@ -102,7 +105,7 @@ export async function POST(request: NextRequest) {
     const flightUrl = new URL("https://test.api.amadeus.com/v2/shopping/flight-offers");
     flightUrl.searchParams.append("originLocationCode", originLocationCode);
     flightUrl.searchParams.append("destinationLocationCode", destinationLocationCode);
-    flightUrl.searchParams.append("departureDate", departureDate);
+    flightUrl.searchParams.append("departureDate", formattedDate);
     flightUrl.searchParams.append("adults", adults.toString());
     flightUrl.searchParams.append("max", "5"); // Limit to 5 results
 

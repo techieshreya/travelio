@@ -101,13 +101,18 @@ export function FlightSearchModal({
       // Extract airport code from destination (simplified)
       const destAirportCode = extractAirportCode(destination)
 
+      // Format departure date to YYYY-MM-DD
+      const formattedDate = departureDate
+        ? new Date(departureDate).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0]
+
       const response = await fetch("/api/flights", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           originLocationCode: originAirport,
           destinationLocationCode: destAirportCode,
-          departureDate: departureDate || new Date().toISOString().split("T")[0],
+          departureDate: formattedDate,
           adults: 1,
         }),
       })
