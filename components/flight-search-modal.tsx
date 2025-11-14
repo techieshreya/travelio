@@ -282,6 +282,35 @@ export function FlightSearchModal({
     })
   }
 
+  const convertToINR = (amount: string, currency: string): { inr: number; original: string; currency: string } => {
+    const price = parseFloat(amount)
+
+    // Approximate exchange rates (update these periodically)
+    const exchangeRates: { [key: string]: number } = {
+      EUR: 90,    // 1 EUR ≈ 90 INR
+      USD: 83,    // 1 USD ≈ 83 INR
+      GBP: 105,   // 1 GBP ≈ 105 INR
+      CAD: 61,    // 1 CAD ≈ 61 INR
+      AUD: 54,    // 1 AUD ≈ 54 INR
+      INR: 1,     // Already in INR
+    }
+
+    const rate = exchangeRates[currency] || 1
+    const inrPrice = Math.round(price * rate)
+
+    return {
+      inr: inrPrice,
+      original: amount,
+      currency: currency
+    }
+  }
+
+  const isIndianAirport = (airportCode: string): boolean => {
+    // Common Indian airport codes
+    const indianAirports = ['DEL', 'BOM', 'BLR', 'MAA', 'CCU', 'HYD', 'AMD', 'COK', 'GOI', 'PNQ', 'JAI', 'TRV', 'IXC']
+    return indianAirports.includes(airportCode.toUpperCase())
+  }
+
   useEffect(() => {
     if (open && originAirport) {
       searchFlights()
@@ -328,11 +357,26 @@ export function FlightSearchModal({
                       {flight.stops === 0 ? "Direct" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <DollarSign className="w-4 h-4 text-primary" />
-                    <span className="text-lg font-bold">
-                      {flight.price.total} {flight.price.currency}
-                    </span>
+                  <div className="flex flex-col items-end">
+                    {isIndianAirport(originAirport) ? (
+                      <>
+                        <div className="flex items-center gap-1">
+                          <span className="text-lg font-bold text-foreground">
+                            ₹{convertToINR(flight.price.total, flight.price.currency).inr.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {flight.price.total} {flight.price.currency}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <DollarSign className="w-4 h-4 text-primary" />
+                        <span className="text-lg font-bold">
+                          {flight.price.total} {flight.price.currency}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
