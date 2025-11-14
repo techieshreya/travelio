@@ -135,9 +135,12 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
             <Navigation className="h-5 w-5" />
             Local Transport Options
           </DialogTitle>
+          <DialogDescription>
+            Compare different ways to travel from {origin} to {destination}
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-start gap-2 pt-2 pb-4">
+        <div className="flex items-start gap-2 pb-4 border-b">
           <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
           <div className="flex-1 text-sm">
             <div className="font-medium text-foreground">From: {origin}</div>
