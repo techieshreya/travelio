@@ -110,14 +110,15 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
             <Navigation className="h-5 w-5" />
             Local Transport Options
           </DialogTitle>
-          <DialogDescription className="flex items-start gap-2 pt-2">
-            <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <div className="flex-1">
-              <div className="font-medium text-foreground">From: {origin}</div>
-              <div className="font-medium text-foreground mt-1">To: {destination}</div>
-            </div>
-          </DialogDescription>
         </DialogHeader>
+
+        <div className="flex items-start gap-2 pt-2 pb-4">
+          <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
+          <div className="flex-1 text-sm">
+            <div className="font-medium text-foreground">From: {origin}</div>
+            <div className="font-medium text-foreground mt-1">To: {destination}</div>
+          </div>
+        </div>
 
         {loading && (
           <div className="flex items-center justify-center py-12">
