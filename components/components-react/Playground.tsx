@@ -55,6 +55,7 @@ const ICON_DOWNLOAD = (
 
 interface PlaygroundProps {
   sendMessageHandler?: (msg: string, role: string) => Promise<void>;
+  readOnly?: boolean;
 }
 
 export interface PlaygroundRef {
@@ -78,7 +79,7 @@ export interface PlaygroundRef {
  * Playground component for travel planning.
  */
 const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
-  ({ sendMessageHandler }, ref) => {
+  ({ sendMessageHandler, readOnly = false }, ref) => {
     const [chatState, setChatStateInternal] = useState<ChatState>(
       ChatState.IDLE,
     );
@@ -198,12 +199,30 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
       }
 
       if (params.location) {
-        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${params.location}`;
+        src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(params.location)}`;
       } else if (params.origin && params.destination) {
-        src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${params.origin}&destination=${params.destination}`;
+        src = `https://www.google.com/maps/embed/v1/directions?key=${MAPS_API_KEY}&origin=${encodeURIComponent(params.origin)}&destination=${encodeURIComponent(params.destination)}`;
       } else if (params.search) {
-        src = `https://www.google.com/maps/embed/v1/search?key=${MAPS_API_KEY}&q=${params.search}`;
-        console.log("Setting map src for search:", src);
+        // Handle pipe-separated locations from MCP tool
+        // Extract all locations from pipe-separated string
+        const locations = params.search.split('|').map(loc => loc.trim()).filter(Boolean);
+
+        if (locations.length > 0) {
+          // Try to determine the general area/city from the locations
+          // Use the last location as it often contains the city/area name
+          // (e.g., "DUMBO, Brooklyn" or "Greenwich Village")
+          let mapQuery = locations[locations.length - 1];
+
+          // If the last location contains a comma, extract the area after it
+          // (e.g., "DUMBO, Brooklyn" -> "Brooklyn")
+          const parts = mapQuery.split(',');
+          if (parts.length > 1) {
+            mapQuery = parts[parts.length - 1].trim();
+          }
+
+          src = `https://www.google.com/maps/embed/v1/place?key=${MAPS_API_KEY}&q=${encodeURIComponent(mapQuery)}`;
+          console.log(`Setting map to show area: ${mapQuery} (from ${locations.length} locations)`);
+        }
       }
 
       if (src) {
@@ -667,37 +686,39 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
                   </>
                 )}
               </div>
-              <div className="flex p-4 border-t border-border/50 h-20 bg-card/60 backdrop-blur-sm">
-                <input
-                  type="text"
-                  id="messageInput"
-                  className="flex-grow px-4 py-2 border border-border/50 rounded-full mr-3 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-muted-foreground"
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={inputKeyDownAction}
-                  placeholder="Type your message..."
-                  autoComplete="off"
-                />
-                <button
-                  id="sendButton"
-                  className={`p-2 h-12 bg-primary text-primary-foreground border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center hover:bg-primary/90 ${
-                    chatState !== ChatState.IDLE
-                      ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
-                      : ""
-                  }`}
-                  onClick={() => sendMessageAction()}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    height="30px"
-                    viewBox="0 -960 960 960"
-                    width="30px"
-                    fill="currentColor"
+              {!readOnly && (
+                <div className="flex p-4 border-t border-border/50 h-20 bg-card/60 backdrop-blur-sm">
+                  <input
+                    type="text"
+                    id="messageInput"
+                    className="flex-grow px-4 py-2 border border-border/50 rounded-full mr-3 text-sm bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-muted-foreground"
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    onKeyDown={inputKeyDownAction}
+                    placeholder="Type your message..."
+                    autoComplete="off"
+                  />
+                  <button
+                    id="sendButton"
+                    className={`p-2 h-12 bg-primary text-primary-foreground border-none rounded-full cursor-pointer text-sm transition-colors duration-200 flex aspect-square items-center justify-center hover:bg-primary/90 ${
+                      chatState !== ChatState.IDLE
+                        ? "bg-muted text-muted-foreground cursor-not-allowed hover:bg-muted"
+                        : ""
+                    }`}
+                    onClick={() => sendMessageAction()}
                   >
-                    <path d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
-                  </svg>
-                </button>
-              </div>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      height="30px"
+                      viewBox="0 -960 960 960"
+                      width="30px"
+                      fill="currentColor"
+                    >
+                      <path d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
+                    </svg>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
