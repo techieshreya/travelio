@@ -18,6 +18,8 @@ export async function POST(request: NextRequest) {
   try {
     const { origin, destination, mode = "DRIVING" } = await request.json()
 
+    console.log(`[Directions API] Request: ${origin} → ${destination} (${mode})`)
+
     if (!origin || !destination) {
       return NextResponse.json(
         { error: "Origin and destination are required" },
@@ -28,7 +30,7 @@ export async function POST(request: NextRequest) {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_API_KEY
 
     if (!apiKey) {
-      console.error("Google API key is not configured")
+      console.error("[Directions API] Google API key is not configured")
       return NextResponse.json(
         { error: "Google API key is not configured" },
         { status: 500 }
@@ -59,8 +61,10 @@ export async function POST(request: NextRequest) {
 
     const data = await response.json()
 
+    console.log(`[Directions API] Google Maps status: ${data.status}`)
+
     if (data.status !== "OK") {
-      console.error("Google Maps API status:", data.status)
+      console.error(`[Directions API] Error for ${transportMode}:`, data.status, data.error_message || "")
 
       // Handle specific error cases
       if (data.status === "ZERO_RESULTS") {
@@ -110,6 +114,8 @@ export async function POST(request: NextRequest) {
       steps,
       summary: route.summary,
     }
+
+    console.log(`[Directions API] Success: ${transportMode} - ${directionsResponse.duration}, ${directionsResponse.distance}`)
 
     return NextResponse.json(directionsResponse)
   } catch (error) {

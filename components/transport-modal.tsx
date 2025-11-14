@@ -30,6 +30,7 @@ interface TransportModalProps {
 
 export function TransportModal({ isOpen, onClose, origin, destination }: TransportModalProps) {
   const [loading, setLoading] = useState(false)
+  const [fetched, setFetched] = useState(false)
   const [routes, setRoutes] = useState<Record<string, TransportRoute | null>>({
     DRIVING: null,
     TRANSIT: null,
@@ -50,7 +51,12 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
     setError(null)
 
     try {
-      const results: Record<string, TransportRoute | null> = {}
+      const results: Record<string, TransportRoute | null> = {
+        DRIVING: null,
+        TRANSIT: null,
+        WALKING: null,
+        BICYCLING: null,
+      }
 
       // Fetch all transport modes in parallel
       const promises = transportModes.map(async (mode) => {
@@ -66,11 +72,13 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
           })
 
           if (!response.ok) {
-            console.error(`Failed to fetch ${mode.key} directions`)
+            const errorData = await response.json().catch(() => ({}))
+            console.log(`${mode.key}: No route found - ${errorData.error || response.statusText}`)
             return { mode: mode.key, data: null }
           }
 
           const data = await response.json()
+          console.log(`${mode.key}: Route found - ${data.duration}, ${data.distance}`)
           return { mode: mode.key, data }
         } catch (err) {
           console.error(`Error fetching ${mode.key}:`, err)
@@ -83,7 +91,15 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
         results[mode] = data
       })
 
+      console.log("All routes fetched:", {
+        driving: !!results.DRIVING,
+        transit: !!results.TRANSIT,
+        walking: !!results.WALKING,
+        bicycling: !!results.BICYCLING,
+      })
+
       setRoutes(results)
+      setFetched(true)
     } catch (err) {
       setError("Failed to fetch transport options. Please try again.")
       console.error("Error fetching directions:", err)
@@ -93,11 +109,20 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
   }
 
   const handleOpenChange = (open: boolean) => {
-    if (open && !loading && Object.values(routes).every(r => r === null)) {
+    if (open && !loading && !fetched) {
       // Fetch directions when modal opens for the first time
       fetchDirections()
     }
     if (!open) {
+      // Reset state when closing
+      setFetched(false)
+      setRoutes({
+        DRIVING: null,
+        TRANSIT: null,
+        WALKING: null,
+        BICYCLING: null,
+      })
+      setError(null)
       onClose()
     }
   }
@@ -136,7 +161,7 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
           </div>
         )}
 
-        {!loading && !error && Object.values(routes).some(r => r !== null) && (
+        {!loading && !error && fetched && (
           <Tabs
             defaultValue={
               transportModes.find(m => routes[m.key] !== null)?.key || "DRIVING"
