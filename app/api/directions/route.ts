@@ -74,10 +74,17 @@ export async function POST(request: NextRequest) {
         )
       }
 
+      if (data.status === "REQUEST_DENIED") {
+        return NextResponse.json(
+          { error: "Directions API is not enabled. Please enable the Directions API in Google Cloud Console." },
+          { status: 403 }
+        )
+      }
+
       return NextResponse.json(
         { error: data.status === "INVALID_REQUEST"
           ? "Invalid request to Google Maps API"
-          : "Unable to fetch directions"
+          : `Unable to fetch directions: ${data.status}`
         },
         { status: 400 }
       )

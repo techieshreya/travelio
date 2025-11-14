@@ -74,6 +74,12 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
           if (!response.ok) {
             const errorData = await response.json().catch(() => ({}))
             console.log(`${mode.key}: No route found - ${errorData.error || response.statusText}`)
+
+            // If API not enabled, set a global error
+            if (response.status === 403) {
+              throw new Error(errorData.error || "API not enabled")
+            }
+
             return { mode: mode.key, data: null }
           }
 
@@ -160,19 +166,46 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
         )}
 
         {error && (
-          <div className="bg-destructive/10 text-destructive px-4 py-3 rounded-md">
-            {error}
-            <Button onClick={fetchDirections} variant="outline" size="sm" className="ml-4">
-              Retry
-            </Button>
-          </div>
-        )}
-
-        {/* Debug info */}
-        {process.env.NODE_ENV === 'development' && (
-          <div className="text-xs text-muted-foreground p-2 bg-muted/50 rounded mb-2">
-            Debug: loading={loading.toString()}, error={error ? 'yes' : 'no'}, fetched={fetched.toString()}
-          </div>
+          <Card className="border-destructive">
+            <CardContent className="pt-6">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-6 w-6 text-destructive"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-destructive mb-2">Configuration Error</h3>
+                  <p className="text-sm text-foreground mb-3">{error}</p>
+                  {error.includes("Directions API") && (
+                    <div className="bg-muted/50 p-3 rounded-md text-sm mb-3">
+                      <p className="font-medium mb-2">To fix this:</p>
+                      <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                        <li>Go to <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Cloud Console</a></li>
+                        <li>Navigate to APIs & Services → Library</li>
+                        <li>Search for "Directions API"</li>
+                        <li>Click Enable</li>
+                      </ol>
+                    </div>
+                  )}
+                  <Button onClick={fetchDirections} variant="outline" size="sm">
+                    Retry
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {!loading && !error && fetched && (
