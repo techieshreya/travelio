@@ -27,6 +27,7 @@ import {
   EXAMPLE_PROMPTS,
 } from "@/lib/playgroundUtils";
 import { MapParams } from "../main/mcp_maps_server";
+import { TransportModal } from "@/components/transport-modal";
 
 const ICON_BUSY = (
   <svg
@@ -88,6 +89,15 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
     const [messages, setMessages] = useState<Message[]>([]);
     const [itinerary, setItinerary] = useState<ItineraryDay[]>([]);
     const [mapSrc, setMapSrc] = useState<string>("about:blank");
+    const [transportModal, setTransportModal] = useState<{
+      isOpen: boolean;
+      origin: string;
+      destination: string;
+    }>({
+      isOpen: false,
+      origin: "",
+      destination: "",
+    });
 
     const anchorRef = useRef<HTMLDivElement>(null);
     const planRef = useRef<HTMLDivElement>(null);
@@ -561,25 +571,59 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
                     </h3>
                     <div className="relative pl-6 border-l-2 border-border/50">
                       {day.activities.map((activity, activityIndex) => (
-                        <div
-                          key={activityIndex}
-                          className="relative flex mb-6 cursor-pointer transition-all duration-200 ease-in-out hover:translate-x-1"
-                          onClick={() => focusOnLocation(activity.location)}
-                        >
-                          <div className="absolute -left-[32px] top-1 w-4 h-4 rounded-full bg-primary border-2 border-background shadow-sm"></div>
-                          <div className="bg-card/60 border border-border/50 backdrop-blur-sm p-4 rounded-lg flex-1 transition-all duration-200 ease-in-out hover:shadow-md hover:border-primary/50">
-                            <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
-                              <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0">
-                                {activity.time || ""}
-                              </span>
-                              <span className="font-bold text-lg text-foreground text-right flex-grow-1">
-                                {activity.location}
-                              </span>
-                            </div>
-                            <div className="text-muted-foreground text-sm leading-relaxed">
-                              {activity.description}
+                        <div key={activityIndex}>
+                          <div
+                            className="relative flex mb-3 cursor-pointer transition-all duration-200 ease-in-out hover:translate-x-1"
+                            onClick={() => focusOnLocation(activity.location)}
+                          >
+                            <div className="absolute -left-[32px] top-1 w-4 h-4 rounded-full bg-primary border-2 border-background shadow-sm"></div>
+                            <div className="bg-card/60 border border-border/50 backdrop-blur-sm p-4 rounded-lg flex-1 transition-all duration-200 ease-in-out hover:shadow-md hover:border-primary/50">
+                              <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                                <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0">
+                                  {activity.time || ""}
+                                </span>
+                                <span className="font-bold text-lg text-foreground text-right flex-grow-1">
+                                  {activity.location}
+                                </span>
+                              </div>
+                              <div className="text-muted-foreground text-sm leading-relaxed">
+                                {activity.description}
+                              </div>
                             </div>
                           </div>
+
+                          {/* Transport button between activities */}
+                          {activityIndex < day.activities.length - 1 && (
+                            <div className="relative flex mb-3 -my-1">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setTransportModal({
+                                    isOpen: true,
+                                    origin: activity.location,
+                                    destination: day.activities[activityIndex + 1].location,
+                                  });
+                                }}
+                                className="mx-auto px-3 py-1.5 text-xs font-medium text-primary hover:text-primary-foreground bg-primary/10 hover:bg-primary border border-primary/20 hover:border-primary rounded-full transition-all duration-200 flex items-center gap-1.5 shadow-sm hover:shadow-md z-10"
+                              >
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="h-3.5 w-3.5"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M13 7l5 5m0 0l-5 5m5-5H6"
+                                  />
+                                </svg>
+                                View Transport
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -733,6 +777,12 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
           />
         </div>
         {isPlanOpen && renderPlanModal()}
+        <TransportModal
+          isOpen={transportModal.isOpen}
+          onClose={() => setTransportModal({ isOpen: false, origin: "", destination: "" })}
+          origin={transportModal.origin}
+          destination={transportModal.destination}
+        />
       </div>
     );
   },

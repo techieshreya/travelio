@@ -9,6 +9,7 @@ A modern, AI-powered travel planning application that helps users create persona
 - **Interactive Dashboard**: Manage and view all your travel itineraries in one place
 - **Real-time Chat Interface**: Communicate with the AI assistant to refine your travel plans
 - **Map Integration**: Visualize your destinations with integrated Google Maps
+- **Local Transport Finder**: Get transit, driving, walking, and bicycling directions between locations in your itinerary
 - **Itinerary Management**: Create, view, edit, and delete travel itineraries
 - **Message Persistence**: All chat messages are saved to the database for future reference
 - **PDF Export**: Export your itineraries as PDF documents
@@ -87,6 +88,7 @@ NEXT_PUBLIC_GOOGLE_API_KEY=your_google_api_key_here
 - **BETTER_AUTH_SECRET**: Generate a random string (at least 32 characters)
 - **DATABASE_URL**: Your PostgreSQL connection string
 - **NEXT_PUBLIC_GOOGLE_API_KEY**: Get from [Google Cloud Console](https://console.cloud.google.com/)
+  - Enable the following APIs: Generative Language API, Maps JavaScript API, and Directions API
 
 ## Database Setup
 
@@ -217,6 +219,8 @@ Interactive maps powered by Google Maps API to help users:
 - Visualize destinations
 - Explore nearby attractions
 - Plan routes
+- Find local transport options (transit, driving, walking, bicycling) between locations
+- View detailed step-by-step directions with distance and duration
 
 ## Contributing
 
