@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -108,11 +108,15 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
     }
   }
 
-  const handleOpenChange = (open: boolean) => {
-    if (open && !loading && !fetched) {
-      // Fetch directions when modal opens for the first time
+  // Fetch directions when modal opens
+  useEffect(() => {
+    if (isOpen && !loading && !fetched) {
+      console.log("Modal opened - fetching directions...")
       fetchDirections()
     }
+  }, [isOpen])
+
+  const handleOpenChange = (open: boolean) => {
     if (!open) {
       // Reset state when closing
       setFetched(false)
@@ -161,6 +165,13 @@ export function TransportModal({ isOpen, onClose, origin, destination }: Transpo
             <Button onClick={fetchDirections} variant="outline" size="sm" className="ml-4">
               Retry
             </Button>
+          </div>
+        )}
+
+        {/* Debug info */}
+        {process.env.NODE_ENV === 'development' && (
+          <div className="text-xs text-muted-foreground p-2 bg-muted/50 rounded mb-2">
+            Debug: loading={loading.toString()}, error={error ? 'yes' : 'no'}, fetched={fetched.toString()}
           </div>
         )}
 
