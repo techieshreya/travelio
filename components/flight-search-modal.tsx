@@ -166,6 +166,60 @@ export function FlightSearchModal({
 
   const getAirportByKeyword = async (keyword: string): Promise<string | null> => {
     try {
+      // First, try to geocode the destination to get coordinates and proper city name
+      const geocodeResponse = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(keyword)}&key=${process.env.NEXT_PUBLIC_GOOGLE_API_KEY}`
+      )
+
+      if (geocodeResponse.ok) {
+        const geocodeData = await geocodeResponse.json()
+
+        if (geocodeData.results && geocodeData.results.length > 0) {
+          const result = geocodeData.results[0]
+          const { lat, lng } = result.geometry.location
+
+          // Extract city name from address components
+          const addressComponents = result.address_components
+          const city = addressComponents.find((c: any) =>
+            c.types.includes("locality")
+          )?.long_name ||
+          addressComponents.find((c: any) =>
+            c.types.includes("administrative_area_level_1")
+          )?.long_name
+
+          console.log(`Geocoded "${keyword}" to:`, { city, lat, lng })
+
+          // Try to find airport by coordinates first (more accurate)
+          const coordResponse = await fetch(
+            `/api/airports?latitude=${lat}&longitude=${lng}`
+          )
+
+          if (coordResponse.ok) {
+            const coordData = await coordResponse.json()
+            if (coordData.airports && coordData.airports.length > 0) {
+              console.log("Found destination airport by coords:", coordData.airports[0])
+              return coordData.airports[0].iataCode
+            }
+          }
+
+          // If coordinates didn't work, try the city name
+          if (city) {
+            const cityResponse = await fetch(
+              `/api/airports?keyword=${encodeURIComponent(city)}`
+            )
+
+            if (cityResponse.ok) {
+              const cityData = await cityResponse.json()
+              if (cityData.airports && cityData.airports.length > 0) {
+                console.log("Found destination airport by city:", cityData.airports[0])
+                return cityData.airports[0].iataCode
+              }
+            }
+          }
+        }
+      }
+
+      // Fallback: try direct keyword search
       const response = await fetch(
         `/api/airports?keyword=${encodeURIComponent(keyword)}`
       )
@@ -173,10 +227,11 @@ export function FlightSearchModal({
       if (response.ok) {
         const data = await response.json()
         if (data.airports && data.airports.length > 0) {
-          console.log("Found destination airport:", data.airports[0])
+          console.log("Found destination airport by keyword:", data.airports[0])
           return data.airports[0].iataCode
         }
       }
+
       return null
     } catch (error) {
       console.error("Error fetching airport by keyword:", error)
