@@ -62,7 +62,7 @@ Example function call structure:
 If the user asks to clear the plan, use the clear_map tool.`;
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.NEXT_PUBLIC_GOOGLE_API_KEY,
+  apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY,
 });
 
 function createAiChat(mcpClient: Client) {
@@ -521,7 +521,11 @@ export default function TravelPlanner({
     <div className="min-h-screen from-background via-background to-muted/30 flex flex-col relative">
       {/* Main Content */}
       <div className="flex-1 flex">
-        <Playground ref={playgroundRef} readOnly={previewMode} />
+        <Playground 
+          ref={playgroundRef} 
+          readOnly={previewMode} 
+          disablePersistence={itineraryId !== "new"}
+        />
       </div>
 
       {/* Floating Header over Map */}

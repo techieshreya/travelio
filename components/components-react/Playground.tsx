@@ -57,6 +57,7 @@ const ICON_DOWNLOAD = (
 interface PlaygroundProps {
   sendMessageHandler?: (msg: string, role: string) => Promise<void>;
   readOnly?: boolean;
+  disablePersistence?: boolean;
 }
 
 export interface PlaygroundRef {
@@ -80,7 +81,7 @@ export interface PlaygroundRef {
  * Playground component for travel planning.
  */
 const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
-  ({ sendMessageHandler, readOnly = false }, ref) => {
+  ({ sendMessageHandler, readOnly = false, disablePersistence = false }, ref) => {
     const [chatState, setChatStateInternal] = useState<ChatState>(
       ChatState.IDLE,
     );
@@ -115,6 +116,8 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
 
     // Load saved state on mount
     useEffect(() => {
+      if (disablePersistence) return;
+
       const savedState = loadFromLocalStorage();
       if (savedState) {
         // Restore messages with proper roles - handle backward compatibility
@@ -157,10 +160,12 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
           setIsPlanOpen(false);
         }
       }
-    }, []);
+    }, [disablePersistence]);
 
     // Save state whenever it changes
     useEffect(() => {
+      if (disablePersistence) return;
+
       const state: SavedState = {
         messages,
         itinerary,
@@ -168,7 +173,7 @@ const Playground = forwardRef<PlaygroundRef, PlaygroundProps>(
         timestamp: Date.now(),
       };
       saveToLocalStorage(state);
-    }, [messages, itinerary, inputMessage]);
+    }, [messages, itinerary, inputMessage, disablePersistence]);
 
     const scrollToTheEnd = useCallback(() => {
       if (anchorRef.current) {

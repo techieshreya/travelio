@@ -33,7 +33,7 @@ Then, call the \`display_itinerary_on_map\` tool with the structured itinerary d
 If the user asks to clear the plan, use the 'clear_map' tool.`;
 
 const ai = new GoogleGenAI({
-  apiKey: process.env.NEXT_PUBLIC_GOOGLE_API_KEY,
+  apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY,
 });
 
 function createAiChat(mcpClient: Client) {

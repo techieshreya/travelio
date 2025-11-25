@@ -96,7 +96,23 @@ export async function POST(request: NextRequest) {
     }
 
     // Format departure date to YYYY-MM-DD (Amadeus requires this format)
-    const formattedDate = new Date(departureDate).toISOString().split('T')[0];
+    let formattedDate = new Date(departureDate).toISOString().split('T')[0];
+    
+    // Check if date is in the past and auto-correct to tomorrow if needed
+    const today = new Date();
+    // Reset time to midnight for accurate date comparison
+    today.setHours(0, 0, 0, 0);
+    
+    const checkDate = new Date(departureDate);
+    checkDate.setHours(0, 0, 0, 0);
+
+    if (checkDate < today) {
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const newDate = tomorrow.toISOString().split('T')[0];
+      console.log(`Auto-corrected past date ${formattedDate} to ${newDate}`);
+      formattedDate = newDate;
+    }
 
     // Get Amadeus access token
     const accessToken = await getAmadeusAccessToken();
@@ -117,11 +133,14 @@ export async function POST(request: NextRequest) {
 
     if (!flightResponse.ok) {
       const errorData = await flightResponse.json().catch(() => ({}));
-      console.error("Amadeus API error:", errorData);
+      console.error("Amadeus API error:", JSON.stringify(errorData, null, 2));
 
-      if (flightResponse.status === 400) {
+      if (flightResponse.status === 400 && errorData.errors) {
+        const errorMessage = errorData.errors
+          .map((e: any) => `${e.title}: ${e.detail}`)
+          .join(", ");
         return NextResponse.json(
-          { error: "Invalid flight search parameters. Please check airport codes and dates." },
+          { error: errorMessage || "Invalid parameters" },
           { status: 400 },
         );
       }
